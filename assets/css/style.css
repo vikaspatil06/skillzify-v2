@@ -453,7 +453,7 @@ footer::before { content: ""; display: block; height: 2px; background: var(--gra
 .footer-grid h4 { margin-bottom: 9px; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.09em; color: var(--text); }
 .footer-grid a { display: block; color: var(--muted); font-size: 0.86rem; margin-bottom: 5px; transition: color 0.15s ease, transform 0.15s ease; }
 .footer-grid a:hover { color: var(--text); transform: translateX(2px); }
-.footer-brand img { height: 32px; margin-bottom: 10px; }
+.footer-brand img { height: 32px; width: auto; margin-bottom: 10px; }
 .footer-brand p { color: var(--muted); font-size: 0.86rem; max-width: 34ch; }
 .footer-social { display: flex; gap: 8px; margin-top: 14px; }
 .footer-social a { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-bottom: 0; border: 1px solid var(--card-border); border-radius: 50%; color: var(--muted); }
@@ -1060,7 +1060,7 @@ button, a, .quiz-opt, .quiz-opt *, .node, .auth-tabs button {
 
   /* --- misc --- */
   .toast { width: calc(100% - 32px); max-width: none; text-align: center; }
-  .footer-brand img { height: 30px; }
+  .footer-brand img { height: 30px; width: auto; }
 }
 
 /* ============ Profile, palette, achievements ============ */
