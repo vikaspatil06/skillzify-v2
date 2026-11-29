@@ -4,6 +4,8 @@ An advanced, browser-first Python learning platform for students — a modern mu
 
 **Live:** https://skillzify-v2.onrender.com · https://vikaspatil06.github.io/skillzify-v2/
 
+**Official launch: 1 January 2027** on skillzify.me — until then, new work is verified on the staging service (`skillzify-v2-staging`) and production stays frozen.
+
 ## ✨ Features
 
 - **Landing page** (`index.html`) — a full front door in the unified design system: hero with a live code window and an animated stats bar (250 lessons · 150 exercises · 127 reference entries · 15 projects · 6 paths / 370 steps · 32 achievements · 11 levels · 7 sections), the subject strip, placement-test + learning-paths overview, the 7-section journey, a 12-card feature grid, a Learn → Practice → Build → Prove loop, a Code Studio showcase, a Problem of the Day teaser, community + leaderboard cards, the full 11-level XP ladder, an FAQ, and dark/light theme + accent switching
@@ -26,14 +28,14 @@ An advanced, browser-first Python learning platform for students — a modern mu
 - **Python Reference** (`pages/reference.html`) — quick-lookup reference with **127 entries**, each with parameters, return values, common pitfalls, a verified example output, and a link to the lesson that teaches it — plus an overview page, an inline "▶ Run here" runner, search, favourites, and recently viewed
 - **Firebase Authentication** (`pages/auth.html` + `assets/js/auth.js`) — real Email/Password auth on Firebase project `skillzify-1d0f2` (same as the Android app); one account works across devices; nav shows your name. Progress, exercises, paths, workspace, achievements and activity days sync through one Firestore document per user.
 - **Admin + Site Controls** (`pages/admin.html`) — an owner-only console (live AI usage, caps and model-chain configuration, 7-day history, community snapshot, tools, quick links) plus **Page controls**: a master switch and a per-page on/off toggle for all 18 content pages, each page with its own offline message. A switched-off page shows learners a designed "update on the way" screen (with links only to pages that are live) and auto-returns the moment it's switched back on; the admin always sees the real page with a warning banner. State lives in `siteConfig/state`, written only through the server; the client gate (`assets/js/site-gate.js`) fails open on any error, and admin/login/reset pages can never be switched off.
-- **AI system** (`server.js` + `assets/js/ai.js`) — 19 AI modes behind one client: Socratic lesson tutor, adaptive drills, trace & narrate, context-aware error explainer, project review, build-my-path, mock viva, fresh quizzes, daily challenge, flowchart explain / logic-check, a plain explain mode, and the three interview modes (turn, scoring, resume). Daily caps (**10 answers signed-in, 5 anonymous**, a 10,000/day admin reserve and a shared 50,000/day learner pool, enforced per user in Firestore; interview modes skip the per-user cap and draw from the pool only), a **7-model Gemini/Gemma failover chain** (gemini-3.1-flash-lite → 3.5-flash-lite → 3.6-flash → 3.8-flash → 3-flash-preview → gemma-4-31b-it → gemma-4-26b-a4b-it) with a circuit breaker that benches quota-dead models, **Groq spillover** when the Gemini chain is exhausted, and optional multi-key rotation.
-- **Android app** (`android/`) — native Kotlin + Jetpack Compose app mirroring the website: all 250 lessons, 150 exercises, the reference, projects, paths, cross-device sync, an interactive compiler terminal, Flowchart Lab, the smart systems (mastery, placement, passport, concept map) and AI via the same backend; built by GitHub Actions CI
+- **AI system** (`server.js` + `assets/js/ai.js`) — 17 AI modes behind one client: Socratic lesson tutor, adaptive drills, trace & narrate, context-aware error explainer, project review, build-my-path, mock viva, fresh quizzes, daily challenge, flowchart explain / logic-check, a plain explain mode, and the four interview modes (turn, scoring, resume, group discussion). Daily caps (**10 answers signed-in, 5 anonymous**, a 10,000/day admin reserve and a shared 50,000/day learner pool, enforced per user in Firestore; interview modes skip the per-user cap and draw from the pool only), a **7-model Gemini/Gemma failover chain** (gemini-3.1-flash-lite → 3.5-flash-lite → 3.6-flash → 3.8-flash → 3-flash-preview → gemma-4-31b-it → gemma-4-26b-a4b-it) with a circuit breaker that benches quota-dead models, **Groq spillover** when the Gemini chain is exhausted, and optional multi-key rotation.
+- **Android app** (`android/`, v2.0.2) — native Kotlin + Jetpack Compose app mirroring the website: a 5-tab layout (Today · Learn · Studio · Arena · Profile) with offline-first Room storage, all 250 lessons, 150 exercises, the reference, projects, paths, cross-device sync, an interactive compiler terminal (with bundled pure-Python packages), Flowchart Lab 2.0, the full Interview Studio (12 roles, panel mode, company simulations, group discussions, Full Placement Drive), the smart systems (mastery, placement, passport, concept map) and AI via the same backend; built by GitHub Actions CI
 - **Command palette** (`Ctrl/⌘+K`) — fuzzy search over pages, lessons, snippets, and actions
 - **About / Contact** — contact form opens the visitor's email app pre-addressed to skillzifyind2024@gmail.com (mailto fallback)
 - **Analytics** — Google Analytics 4 on all pages
 - **Security** — `SECURITY.md` policy + private vulnerability reporting enabled
 - **Quality** — full-site audit (Nov 2026): all 2 P0 and 31 P1 findings fixed and verified, with a **1,397-check automated audit harness** (`audit-harness.cjs`) plus dedicated suites for the compiler (133), the AI server (173) and client (57), exercise validation (150), flowchart (47 + 75), Site Controls server tests (22) and interview server tests (10), and live browser checks
-- **Design system (redesign v2, Nov 2026)** — one token system in `style.css` for all 21 pages: midnight-navy base (`#070b1a` / card `#121a3a`), the indigo → purple → cyan brand gradient rationed to the logo, primary CTAs, progress bars and the activity heatmap, flat 1px borders instead of glow, Inter + JetBrains Mono, and shared components (subject strip, Problem of the Day card, difficulty pills, data tables, heatmap, track rows, leaderboard rows). Layout rules: within a section every card is the same size (equal-height rows, footer actions pinned), and long pages keep their context rails sticky. Every pattern in Skillzify's own voice: the subject strip, Problem of the Day, practice + heatmap treatment, tracks and leaderboard
+- **Design system (redesign v2, Nov 2026)** — one token system in `style.css` for all 22 pages: midnight-navy base (`#070b1a` / card `#121a3a`), the indigo → purple → cyan brand gradient rationed to the logo, primary CTAs, progress bars and the activity heatmap, flat 1px borders instead of glow, Inter + JetBrains Mono, and shared components (subject strip, Problem of the Day card, difficulty pills, data tables, heatmap, track rows, leaderboard rows). Layout rules: within a section every card is the same size (equal-height rows, footer actions pinned), and long pages keep their context rails sticky. Every pattern in Skillzify's own voice: the subject strip, Problem of the Day, practice + heatmap treatment, tracks and leaderboard
 - **Theming** — dark mode default, light mode derived from the same tokens, 6 accent themes (indigo, ocean, sunset, forest, amethyst, rose) × 2 modes, CSS variables throughout, responsive down to phones
 
 ## 🚀 How to run
@@ -79,7 +81,7 @@ Gemini/Gemma chain (a circuit breaker benches models that hit quota), spills
 over to Groq when the chain is exhausted (`GROQ_API_KEY`), and
 `GEMINI_API_KEYS` (comma-separated) rotates across keys from multiple Google
 Cloud projects for a larger daily budget. Per-user daily caps (10 signed-in /
-5 anonymous) are enforced server-side in Firestore; the three interview
+5 anonymous) are enforced server-side in Firestore; the four interview
 modes skip the per-user cap and draw from the shared 50,000/day learner
 pool only (the admin reserve for the admin).
 
@@ -123,7 +125,7 @@ skillzify-v2/
 │   ├── about.html
 │   ├── contact.html
 ├── SECURITY.md         # Security policy
-├── server.js           # Express backend: 19 AI modes, caps, 7-model failover + Groq, Site Controls API
+├── server.js           # Express backend: 17 AI modes, caps, 7-model failover + Groq, Site Controls API
 ├── render.yaml         # Render one-click deploy
 ├── assets/
 │   ├── css/style.css   # Design-system tokens, shared components, layout, responsive
@@ -153,7 +155,7 @@ skillzify-v2/
 │   ├── js/profile.js   # Profile rendering (Firebase-synced name)
 │   ├── js/community.js # Community API (Q&A, showcase, profiles)
 │   ├── js/community-page.js # Community page rendering
-│   ├── js/ai.js        # Single AI client (19 modes, caps, fallback)
+│   ├── js/ai.js        # Single AI client (17 modes, caps, fallback)
 │   ├── js/interview.js # AI Interview Intelligence engine (rounds, scoring, report)
 │   ├── js/interview-bank.js # Interview question/coding bank + local fallback
 │   ├── js/site-gate.js # Site Controls gate (offline screen for switched-off pages)
@@ -189,13 +191,16 @@ skillzify-v2/
 - [x] Achievements upgrade: 32 badges with progress bars
 - [x] Multi-file compiler workspace
 - [x] Code Studio 2.0: Monaco IDE, inline AI diffs, packages, share links
-- [x] Unified redesign: one design system across all 21 pages
+- [x] Unified redesign: one design system across all 22 pages
 - [x] Leaderboard (community top-50 + dashboard Your Rank)
-- [x] AI Interview Intelligence Phase 1: full mock drive with scored report + roadmap
+- [x] AI Interview Intelligence Phases 1–4: mock drive, voice mode, company simulations, panel interviews, Full Placement Drive, group discussions, institution sharing
 - [x] Site Controls: per-page on/off switches with per-page offline messages
 - [x] Activity-day sync: the dashboard heatmap now follows your account across devices
 - [ ] Phase 2: 250 → 500 lessons (new Data Science, Web, ML/AI, Interview tracks)
-- [ ] PWA support for offline lessons
+- [x] PWA basics: service worker + web manifest (offline shell, installable)
+- [x] Android app 2.0: 5-tab offline-first rebuild with Interview Studio
+- [x] Folder restructure: 21 pages under `pages/` (29 Nov 2026)
+- [ ] Official launch: 1 January 2027 on skillzify.me
 - [ ] Community Phase 2: reviews, squads, helping economy
 
 ## 🔑 Notes on secrets
