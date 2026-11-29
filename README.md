@@ -4,8 +4,6 @@ An advanced, browser-first Python learning platform for students — a modern mu
 
 **Live:** https://skillzify-v2.onrender.com · https://vikaspatil06.github.io/skillzify-v2/
 
-**Official launch: 1 January 2027** on skillzify.me — until then, new work is verified on the staging service (`skillzify-v2-staging`) and production stays frozen.
-
 ## ✨ Features
 
 - **Landing page** (`index.html`) — a full front door in the unified design system: hero with a live code window and an animated stats bar (250 lessons · 150 exercises · 127 reference entries · 15 projects · 6 paths / 370 steps · 32 achievements · 11 levels · 7 sections), the subject strip, placement-test + learning-paths overview, the 7-section journey, a 12-card feature grid, a Learn → Practice → Build → Prove loop, a Code Studio showcase, a Problem of the Day teaser, community + leaderboard cards, the full 11-level XP ladder, an FAQ, and dark/light theme + accent switching
