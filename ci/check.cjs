@@ -33,18 +33,25 @@ if (fs.existsSync(py)) {
   else ok("py_compile: flowchart_ast.py");
 }
 
-/* 3+4 — pages: pins, asset existence, meta, h1 */
-const pages = fs.readdirSync(ROOT).filter((f) => f.endsWith(".html"));
+/* 3+4 — pages: pins, asset existence, meta, h1.
+   Layout (29 Nov 2026 restructure): index.html at the root, the
+   other 21 pages under pages/. Asset refs in pages/*.html are
+   written ../assets/... — normalize to the root-relative asset
+   path for the existence + pin checks. */
+const pages = fs.readdirSync(ROOT).filter((f) => f.endsWith(".html"))
+  .concat(fs.existsSync(path.join(ROOT, "pages"))
+    ? fs.readdirSync(path.join(ROOT, "pages")).filter((f) => f.endsWith(".html")).map((f) => "pages/" + f)
+    : []);
 const pins = {}; // asset path -> {pin -> [pages]}
 for (const page of pages) {
   const html = fs.readFileSync(path.join(ROOT, page), "utf8");
   if (!/<meta\s+name="description"/i.test(html)) fail(page + ": missing meta description");
   const h1s = (html.match(/<h1[\s>]/gi) || []).length;
   if (h1s !== 1) fail(page + ": expected exactly one <h1>, found " + h1s);
-  const re = /(?:src|href)="(assets\/[^"?#]+)(?:\?v=([0-9A-Za-z._-]+))?"/g;
+  const re = /(?:src|href)="((?:\.\.\/)?assets\/[^"?#]+)(?:\?v=([0-9A-Za-z._-]+))?"/g;
   let m;
   while ((m = re.exec(html))) {
-    const asset = m[1], pin = m[2] || "(none)";
+    const asset = m[1].replace(/^\.\.\//, ""), pin = m[2] || "(none)";
     if (!fs.existsSync(path.join(ROOT, asset))) fail(page + ": references missing file " + asset);
     (pins[asset] = pins[asset] || {})[pin] = (pins[asset][pin] || []).concat(page);
   }

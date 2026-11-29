@@ -83,7 +83,7 @@
     } catch (e) { return s; }
   }
   function verifyUrl(uid) {
-    return "https://" + VERIFY_HOST + "/passport.html?uid=" + encodeURIComponent(uid || "");
+    return "https://" + VERIFY_HOST + "/pages/passport.html?uid=" + encodeURIComponent(uid || "");
   }
 
   /* ---------------- certificates (§5) ---------------- */
@@ -497,7 +497,7 @@
     if (!uid) {
       show('<div class="dash-card"><h2>\u{1F393} Skill Passport</h2>' +
         '<p class="hint">Open a learner\u2019s passport link to see their public record — ' +
-        "for example <code>passport.html?uid=&lt;learner-id&gt;</code>. " +
+        "for example <code>pages/passport.html?uid=&lt;learner-id&gt;</code>. " +
         "Learners get their link from the Certificates card on their own profile.</p></div>");
       return Promise.resolve(false);
     }

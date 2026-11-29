@@ -28,6 +28,12 @@
    ============================================================ */
 (function () {
   "use strict";
+  /* Restructure (29 Nov 2026): content pages live in pages/, index
+     at the root. SK_UP climbs to the root (index.html, assets/);
+     SK_PG reaches the moved pages. Each is "" at its own level. */
+  var SK_IN_PAGES = location.pathname.indexOf("/pages/") >= 0;
+  var SK_UP = SK_IN_PAGES ? "../" : "";
+  var SK_PG = SK_IN_PAGES ? "" : "pages/";
 
   var NAMES = {
     "index.html": "Home", "learn.html": "Learn", "lesson.html": "Lesson",
@@ -144,7 +150,7 @@
     row.className = "so-links";
     files.forEach(function (f, i) {
       var a = document.createElement("a");
-      a.href = f;
+      a.href = (f === "index.html" ? SK_UP : SK_PG) + f;
       a.textContent = labels[f];
       a.className = i === 0 ? "btn" : "btn btn-ghost";
       row.appendChild(a);
@@ -162,7 +168,7 @@
     card.className = "so-card";
     var img = document.createElement("img");
     img.className = "so-logo";
-    img.src = "assets/logo-light-small.png";
+    img.src = SK_UP + "assets/logo-light-small.png";
     img.alt = "Skillzify";
     img.width = 96;
     img.height = 96;
@@ -221,7 +227,7 @@
       ? "⚠ The whole site is OFF for learners — you're seeing it as admin."
       : "⚠ This page is OFF for learners — you're seeing it as admin.";
     var a = document.createElement("a");
-    a.href = "admin.html";
+    a.href = SK_PG + "admin.html";
     a.textContent = "Open Page controls";
     b.appendChild(span);
     b.appendChild(a);

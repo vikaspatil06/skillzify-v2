@@ -4,6 +4,12 @@
    ============================================================ */
 (function () {
   "use strict";
+  /* Restructure (29 Nov 2026): content pages live in pages/, index
+     at the root. SK_UP climbs to the root (index.html, assets/);
+     SK_PG reaches the moved pages. Each is "" at its own level. */
+  var SK_IN_PAGES = location.pathname.indexOf("/pages/") >= 0;
+  var SK_UP = SK_IN_PAGES ? "../" : "";
+  var SK_PG = SK_IN_PAGES ? "" : "pages/";
 
   var THEME_KEY = "skillzify_theme";
   var ACCENT_KEY = "skillzify_accent";
@@ -23,7 +29,7 @@
      for nav, footer and other small placements — marked data-logo-sm.
      The favicon also points at the small file. */
   function logoFor(theme, small) {
-    var base = theme === "light" ? "assets/logo-dark" : "assets/logo-light";
+    var base = SK_UP + (theme === "light" ? "assets/logo-dark" : "assets/logo-light");
     return base + (small ? "-small.png" : ".png");
   }
 
@@ -128,7 +134,7 @@
     // Active link highlighting
     var page = (location.pathname.split("/").pop() || "index.html").toLowerCase();
     document.querySelectorAll("#nav-links a").forEach(function (a) {
-      var href = (a.getAttribute("href") || "").toLowerCase();
+      var href = (a.getAttribute("href") || "").toLowerCase().split("/").pop();
       if (href === page || (page === "" && href === "index.html")) a.classList.add("active");
     });
   }

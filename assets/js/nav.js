@@ -8,6 +8,12 @@
    ============================================================ */
 (function () {
   "use strict";
+  /* Restructure (29 Nov 2026): content pages live in pages/, index
+     at the root. SK_UP climbs to the root (index.html, assets/);
+     SK_PG reaches the moved pages. Each is "" at its own level. */
+  var SK_IN_PAGES = location.pathname.indexOf("/pages/") >= 0;
+  var SK_UP = SK_IN_PAGES ? "../" : "";
+  var SK_PG = SK_IN_PAGES ? "" : "pages/";
 
   /* ---------------- The one nav config ---------------- */
   var NAV = [
@@ -33,6 +39,8 @@
       { label: "Contact", href: "contact.html", icon: "✉️" }
     ]}
   ];
+
+  function pageHref(h) { return h === "index.html" ? SK_UP + h : SK_PG + h; }
 
   function esc(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
@@ -60,7 +68,7 @@
         var kids = item.children.map(function (k) {
           var act = isActiveHref(k.href) ? ' class="active"' : "";
           var adm = k.adminOnly ? ' id="nav-admin-link" style="display:none"' : "";
-          return '<a role="menuitem" href="' + esc(k.href) + '"' + act + adm + ">" +
+          return '<a role="menuitem" href="' + esc(pageHref(k.href)) + '"' + act + adm + ">" +
             (k.icon ? '<span class="mi">' + k.icon + "</span>" : "") + esc(k.label) + "</a>";
         }).join("");
         var parentActive = item.children.some(function (k) { return isActiveHref(k.href); });
@@ -71,12 +79,12 @@
           '<div class="nav-menu" role="menu">' + kids + "</div></div>";
       }
       var act = isActiveHref(item.href) ? ' class="active"' : "";
-      return '<a href="' + esc(item.href) + '"' + act + ">" + esc(item.label) + "</a>";
+      return '<a href="' + esc(pageHref(item.href)) + '"' + act + ">" + esc(item.label) + "</a>";
     }).join("");
 
     mount.innerHTML =
       '<nav class="nav"><div class="nav-inner">' +
-      '<a class="brand" href="index.html"><img data-logo data-logo-sm src="assets/logo-light-small.png" alt="Skillzify logo" width="96" height="96"><span>Skillzify</span></a>' +
+      '<a class="brand" href="' + SK_UP + 'index.html"><img data-logo data-logo-sm src="' + SK_UP + 'assets/logo-light-small.png" alt="Skillzify logo" width="96" height="96"><span>Skillzify</span></a>' +
       '<div class="nav-links" id="nav-links">' + linksHtml + "</div>" +
       '<div class="nav-actions">' +
       '<span id="ai-status-pill" class="ai-status-pill" role="status" aria-live="polite"></span>' +

@@ -10,6 +10,12 @@
    ============================================================ */
 (function () {
   "use strict";
+  /* Restructure (29 Nov 2026): content pages live in pages/, index
+     at the root. SK_UP climbs to the root (index.html, assets/);
+     SK_PG reaches the moved pages. Each is "" at its own level. */
+  var SK_IN_PAGES = location.pathname.indexOf("/pages/") >= 0;
+  var SK_UP = SK_IN_PAGES ? "../" : "";
+  var SK_PG = SK_IN_PAGES ? "" : "pages/";
 
   var firebaseConfig = {
     apiKey: "AIzaSyBHqH96tS4MpeCVKy8HcnQAzIKMSehJx-U",
@@ -78,7 +84,7 @@
         // Cross-device sync: start Firestore sync once auth state is known.
         // Guarded — sync.js is a no-op if the SDK failed to load.
         try { if (window.SkillzifySync && window.SkillzifySync.init) window.SkillzifySync.init(); } catch (e) {}
-        if (fbUser && /auth\.html$/.test(location.pathname)) location.href = nextTarget() || "dashboard.html";
+        if (fbUser && /auth\.html$/.test(location.pathname)) location.href = nextTarget() || SK_PG + "dashboard.html";
       });
     } else { ready = true; }
   } catch (e) { ready = true; }
@@ -187,7 +193,7 @@
       refreshAccountUI();
       // Land on home with a clean slate (progress is wiped; cloud copy is safe).
       try {
-        if (!/auth\.html$/.test(location.pathname)) location.href = "index.html";
+        if (!/auth\.html$/.test(location.pathname)) location.href = SK_UP + "index.html";
       } catch (e) {}
     }
     try {
@@ -213,10 +219,10 @@
       if (btn) btn.addEventListener("click", function () {
         logoutUser();
         toast("Logged out. See you soon!", "success");
-        if (location.pathname.indexOf("dashboard") !== -1) location.href = "index.html";
+        if (location.pathname.indexOf("dashboard") !== -1) location.href = SK_UP + "index.html";
       });
     } else {
-      slot.innerHTML = '<a href="auth.html" class="btn btn-sm">Login</a>';
+      slot.innerHTML = '<a href="' + SK_PG + 'auth.html" class="btn btn-sm">Login</a>';
     }
   }
 
@@ -272,7 +278,7 @@
         setBusy(loginForm, false);
         if (r.ok) {
           toast("Welcome back, " + r.user.name.split(" ")[0] + "! \uD83C\uDF89", "success");
-          setTimeout(function () { location.href = nextTarget() || "dashboard.html"; }, 700);
+          setTimeout(function () { location.href = nextTarget() || SK_PG + "dashboard.html"; }, 700);
         } else {
           toast(r.error, "error");
         }
@@ -290,7 +296,7 @@
         setBusy(regForm, false);
         if (r.ok) {
           toast("Account created — let's start learning! \uD83D\uDE80", "success");
-          setTimeout(function () { location.href = nextTarget() || "learn.html"; }, 700);
+          setTimeout(function () { location.href = nextTarget() || SK_PG + "learn.html"; }, 700);
         } else {
           toast(r.error, "error");
         }

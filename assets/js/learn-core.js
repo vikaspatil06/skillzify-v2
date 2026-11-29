@@ -9,6 +9,12 @@
    ============================================================ */
 (function () {
   "use strict";
+  /* Restructure (29 Nov 2026): content pages live in pages/, index
+     at the root. SK_UP climbs to the root (index.html, assets/);
+     SK_PG reaches the moved pages. Each is "" at its own level. */
+  var SK_IN_PAGES = location.pathname.indexOf("/pages/") >= 0;
+  var SK_UP = SK_IN_PAGES ? "../" : "";
+  var SK_PG = SK_IN_PAGES ? "" : "pages/";
 
   var PROGRESS_KEY = "skillzify_progress";
   var XP_KEY = "skillzify_xp";
@@ -86,7 +92,7 @@
     if (_sectionPromises[sectionId]) return _sectionPromises[sectionId];
     _sectionPromises[sectionId] = new Promise(function (resolve) {
       var s = document.createElement("script");
-      s.src = "assets/js/lessons-sec-" + sectionId + ".js?v=" + SECTION_CONTENT_VERSION;
+      s.src = SK_UP + "assets/js/lessons-sec-" + sectionId + ".js?v=" + SECTION_CONTENT_VERSION;
       s.async = true;
       s.onload = function () { resolve(attachSectionContent(sectionId)); };
       s.onerror = function () { delete _sectionPromises[sectionId]; resolve(false); };

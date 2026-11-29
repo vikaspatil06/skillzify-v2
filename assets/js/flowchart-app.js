@@ -5,6 +5,12 @@
    .fc-trace-* classes — no !important war with Mermaid. */
 (function () {
   "use strict";
+  /* Restructure (29 Nov 2026): content pages live in pages/, index
+     at the root. SK_UP climbs to the root (index.html, assets/);
+     SK_PG reaches the moved pages. Each is "" at its own level. */
+  var SK_IN_PAGES = location.pathname.indexOf("/pages/") >= 0;
+  var SK_UP = SK_IN_PAGES ? "../" : "";
+  var SK_PG = SK_IN_PAGES ? "" : "pages/";
 
   /* ---------------- tiny DOM helpers ---------------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -113,11 +119,11 @@
     pyReady = Promise.all([
       (window.loadPyodide ? Promise.resolve() :
         loadScript("https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js")),
-      fetch("assets/js/flowchart_ast.py").then(function (r) {
+      fetch(SK_UP + "assets/js/flowchart_ast.py").then(function (r) {
         if (!r.ok) throw new Error("converter fetch failed");
         return r.text();
       }).catch(function () {
-        return fetch("flowchart_ast.py").then(function (r) {
+        return fetch(SK_UP + "assets/js/flowchart_ast.py").then(function (r) {
           if (!r.ok) throw new Error("converter fetch failed");
           return r.text();
         });

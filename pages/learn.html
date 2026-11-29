@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- Google Analytics 4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-YYR4JD16G8"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-YYR4JD16G8');
+</script>
+  <meta name="description" content="Skillzify Python learning path — 250 interactive lessons across 7 journey sections with quizzes, coding challenges and XP.">
+  <title>Learn Python — Skillzify</title>
+  <link rel="canonical" href="https://vikaspatil06.github.io/skillzify-v2/pages/learn.html">
+  <meta name="theme-color" content="#070b1a">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../assets/icon-192.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Skillzify">
+  <meta property="og:title" content="Learn Python — Skillzify">
+  <meta property="og:description" content="Skillzify Python learning path — 250 interactive lessons across 7 journey sections with quizzes, coding challenges and XP.">
+  <meta property="og:url" content="https://vikaspatil06.github.io/skillzify-v2/pages/learn.html">
+  <meta property="og:image" content="https://vikaspatil06.github.io/skillzify-v2/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:image:alt" content="Skillzify — Learn Python by doing: 250 interactive lessons, an AI tutor, a live code studio and AI mock interviews.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Learn Python — Skillzify">
+  <meta name="twitter:description" content="Skillzify Python learning path — 250 interactive lessons across 7 journey sections with quizzes, coding challenges and XP.">
+  <meta name="twitter:image" content="https://vikaspatil06.github.io/skillzify-v2/assets/og-image.png">
+  <link rel="icon" href="../assets/logo-light-small.png">
+  <link rel="stylesheet" href="../assets/css/style.css?v=47">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('skillzify_theme')||'dark')}catch(e){document.documentElement.setAttribute('data-theme','dark')}</script>
+  <script src="../assets/js/site-gate.js?v=2"></script>
+  <style>
+    /* Learn shell (redesign v2 rollout): the section body becomes a
+       two-column app shell via grid placement — the progress box and
+       the review queue form a slim left rail, the placement banner,
+       Continue card, search and the lesson timeline run down the wide
+       main column. No DOM moves: every block keeps its place in the
+       file and its JS hooks; only its column changes. On narrow
+       screens it collapses to one column with Continue/search/lessons
+       first and the rail blocks after. */
+    .learn-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 16px; align-items: start; }
+    .learn-grid > .card:first-child { grid-column: 1 / -1; }
+    /* Gap-fix pass (16 Nov): the rail and the main column are real
+       wrapper stacks, not implicit grid rows. Before, the Continue card
+       shared a row with the tall progress box, so its box stretched to
+       the row's height and ended in a big empty bottom (card-stretch
+       rule), and the search row's height was set by the review card.
+       As independent stacks every block hugs its own content. */
+    .learn-rail, .learn-main { display: grid; gap: 16px; align-content: start; min-width: 0; }
+    /* Sticky rail (Vikas, 16 Nov): Your progress + Review travel along
+       while the lessons scroll, so the left side never sits empty
+       beside the long sections list. Same pattern as .ref-sidebar. */
+    .learn-rail { position: sticky; top: 80px; max-height: calc(100vh - 96px); overflow-y: auto; scrollbar-width: thin; }
+    .learn-rail .progress-wrap { margin-bottom: 0; }
+    .learn-main .continue-card { margin-bottom: 0; }
+    .learn-main #plc-banner:empty { display: none; }
+    @media (max-width: 1024px) {
+      .learn-grid { grid-template-columns: 1fr; }
+      .learn-rail { order: 1; position: static; max-height: none; overflow: visible; }
+      .learn-grid > .card:first-child { order: 2; }
+    }
+  </style>
+<script src="../assets/js/error-reporter.js?v=1"></script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6717379941977351"
+     crossorigin="anonymous"></script>
+</head>
+<body>
+
+<div id="site-nav"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<main>
+  <section class="page-hero">
+    <div class="container">
+      <div class="learn-hero">
+        <div>
+          <span class="eyebrow">Learn</span>
+          <h1 class="section-title">🗺️ Your Python Journey</h1>
+          <p class="section-sub">Follow the path, node by node. Each lesson unlocks the next — finish the quiz and the mini challenge to earn XP and move forward. Your progress saves automatically in your browser.</p>
+          <a class="btn" href="map.html" style="margin-top:10px">🗺️ Map view — see the whole journey</a>
+        </div>
+        <div class="xp-card" id="xp-card" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section pt-24">
+    <div class="container learn-grid">
+      <div class="card" style="margin-bottom:18px">
+        <div class="daily-inner">
+          <div>
+            <h2 style="margin:0 0 6px">🏋️ Ready to apply it?</h2>
+            <p class="hint m-0">Topic-wise coding exercises with automated tests, hints and an AI tutor.</p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <a class="btn" href="practice.html">Practice →</a>
+            <a class="btn btn-ghost" href="paths.html">Learning paths</a>
+            <a class="btn btn-ghost" href="projects.html">Projects</a>
+          </div>
+        </div>
+      </div>
+      <div class="learn-rail">
+      <div class="progress-wrap">
+        <h2 style="margin-bottom:4px">Your progress</h2>
+        <p class="hint" style="margin-top:0">Saved in your browser — no account needed.</p>
+        <div id="progress-box"></div>
+      </div>
+      <div class="card" id="review">
+        <div id="review-section"><p class="hint">Loading your review queue…</p></div>
+      </div>
+      </div>
+      <div class="learn-main">
+      <div id="plc-banner" aria-live="polite"></div>
+      <div class="continue-card" id="continue-card" aria-live="polite"></div>
+      <div class="search-row">
+        <span class="search-ico" aria-hidden="true">🔍</span>
+        <input id="lesson-search" type="search" placeholder="Search 250 lessons… try &quot;decorators&quot;, &quot;files&quot;, &quot;loops&quot;" aria-label="Search lessons" autocomplete="off">
+      </div>
+      <p class="hint" id="no-results" hidden style="text-align:center">No lessons match your search.</p>
+      <div id="tracks"><p class="hint" id="tracks-fallback" style="padding:24px 4px">Loading your lessons… if they don't appear, hard-refresh with Ctrl+Shift+R (or Cmd+Shift+R on Mac).</p></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="site-footer"></div>
+
+<script src="../assets/js/nav.js"></script>
+<script src="../assets/js/footer.js"></script>
+<script src="../assets/js/app.js?v=7"></script>
+<script src="../assets/js/activity.js?v=12"></script>
+<script src="../assets/js/palette.js?v=3"></script>
+<script src="https://www.gstatic.com/firebasejs/11.3.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/11.3.1/firebase-auth-compat.js"></script>
+<script src="../assets/js/auth.js?v=10"></script>
+<script src="../assets/js/sync.js?v=23"></script>
+<script src="../assets/js/lazy.js?v=2"></script>
+<script src="../assets/js/quiz-extra.js?v=1"></script>
+<script src="../assets/js/lessons-index.js?v=1"></script>
+<script src="../assets/js/paths-data.js?v=6"></script>
+<script src="../assets/js/learn-core.js?v=14"></script>
+<script src="../assets/js/review.js?v=11"></script>
+<script src="../assets/js/practice-data.js?v=4"></script>
+<script src="../assets/js/mastery.js?v=4"></script>
+<script src="../assets/js/learn.js?v=17"></script>
+</body>
+</html>

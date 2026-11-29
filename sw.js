@@ -16,7 +16,7 @@
    requires editing this file. Bump CACHE on any behaviour change. */
 "use strict";
 
-var CACHE = "skillzify-shell-v1";
+var CACHE = "skillzify-shell-v2";
 var SHELL = [
   "./",
   "./index.html",

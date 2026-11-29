@@ -377,7 +377,7 @@
     } catch (e) {}
     if (!certIdText) certIdText = fallbackCertId(unitId, d);
     var verifyText = passportPriv ? "Verify: passport not public"
-      : "Verify: skillzify-v2.onrender.com/passport.html?uid=" + ((signedIn && signedIn.uid) || "");
+      : "Verify: skillzify-v2.onrender.com/pages/passport.html?uid=" + ((signedIn && signedIn.uid) || "");
     g.font = "400 26px Georgia, serif"; g.fillStyle = "#cbd5e1";
     g.fillText("Certificate ID: " + certIdText, 600, 640);
     g.fillText(verifyText, 600, 675);

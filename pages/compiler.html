@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- Google Analytics 4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-YYR4JD16G8"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-YYR4JD16G8');
+</script>
+  <meta name="description" content="Skillzify Code Studio — a complete Python IDE in your browser. Multi-file workspace, terminal, problems panel, AI assistant.">
+  <title>Code Studio — Skillzify</title>
+  <link rel="canonical" href="https://vikaspatil06.github.io/skillzify-v2/pages/compiler.html">
+  <meta name="theme-color" content="#070b1a">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../assets/icon-192.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Skillzify">
+  <meta property="og:title" content="Code Studio — Skillzify">
+  <meta property="og:description" content="Skillzify Code Studio — a complete Python IDE in your browser. Multi-file workspace, terminal, problems panel, AI assistant.">
+  <meta property="og:url" content="https://vikaspatil06.github.io/skillzify-v2/pages/compiler.html">
+  <meta property="og:image" content="https://vikaspatil06.github.io/skillzify-v2/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:image:alt" content="Skillzify — Learn Python by doing: 250 interactive lessons, an AI tutor, a live code studio and AI mock interviews.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Code Studio — Skillzify">
+  <meta name="twitter:description" content="Skillzify Code Studio — a complete Python IDE in your browser. Multi-file workspace, terminal, problems panel, AI assistant.">
+  <meta name="twitter:image" content="https://vikaspatil06.github.io/skillzify-v2/assets/og-image.png">
+  <link rel="icon" href="../assets/logo-light-small.png">
+  <link rel="stylesheet" href="../assets/css/style.css?v=47">
+  <link rel="stylesheet" data-name="vs/editor/editor.main" href="https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs/editor/editor.main.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('skillzify_theme')||'dark')}catch(e){document.documentElement.setAttribute('data-theme','dark')}</script>
+  <script src="../assets/js/site-gate.js?v=2"></script>
+  <style>
+    /* ============ IDE shell (always dark) ============ */
+    /* Code Studio 2.0: Skillzify midnight palette — editor #0d1330,
+       side/activity/panel #0a0f22, borders #141b3d, status bar #6c7bff.
+       Stylesheet map (rules stay in cascade order — read top to bottom):
+       shell/layout → activity bar → sidebar + accordion sections →
+       sidebar rows (files/samples/snippets/outline) → sidebar forms →
+       search view → AI view → history → settings view → editor column
+       (tabs, breadcrumbs, editor host, inline AI, diff, fallback) →
+       find bar → bottom panel/terminal → status bar → mobile. */
+    :root {
+      --ide-bg: #0d1330; --ide-side: #0a0f22; --ide-activity: #0a0f22;
+      --ide-border: #232c52; --ide-text: #eef1ff; --ide-muted: #9aa3c7;
+      --ide-accent: #6c7bff; --ide-tab: #0a0f22; --ide-hover: #141b3d;
+      --ide-input: #182040;
+    }
+    /* No page scroll, ever (Vikas, 15 Nov 2026): the page is a
+       viewport-locked app shell — the nav keeps its natural height,
+       main takes exactly what remains, and every region scrolls inside
+       itself (sidebar views and lists, the editor, the terminal, the
+       AI thread). The old rule guessed the nav height (100vh - 68px)
+       and allowed page scroll on short windows; any mismatch pushed
+       the status bar below the fold and the page scrolled. */
+    body.ide-page { overflow: hidden; height: 100vh; height: 100dvh;
+      display: flex; flex-direction: column; }
+    body.ide-page main { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    body.ide-page footer { display: none; }
+
+    .ide { display: flex; flex: 1; min-height: 0; background: var(--ide-bg); color: var(--ide-text);
+           font-family: "Inter", sans-serif; border-top: 1px solid var(--ide-border); }
+
+    /* activity bar */
+    .activity-bar { width: 42px; background: var(--ide-activity); display: flex; flex-direction: column;
+      align-items: center; padding: 6px 0; gap: 2px; flex-shrink: 0; border-right: 1px solid var(--ide-border); }
+    .activity-bar button { width: 42px; height: 40px; background: none; border: 0; color: var(--ide-muted);
+      font-size: 18px; cursor: pointer; border-left: 2px solid transparent; position: relative; }
+    .activity-bar button:hover { color: var(--ide-text); }
+    .activity-bar button.active { color: #fff; border-left-color: var(--ide-accent); }
+    .activity-bar button .tip { position: absolute; left: 46px; top: 50%; transform: translateY(-50%);
+      background: var(--ide-input); color: #fff; font-size: 12px; padding: 4px 10px; border-radius: 4px;
+      white-space: nowrap; display: none; z-index: 50; font-family: "Inter", sans-serif; }
+    .activity-bar button:hover .tip { display: block; }
+    .activity-bar .spacer { flex: 1; }
+
+    /* sidebar */
+    .sidebar { width: 248px; background: var(--ide-side); border-right: 1px solid var(--ide-border);
+      display: flex; flex-direction: column; flex-shrink: 0; min-height: 0; }
+    .sidebar ::-webkit-scrollbar { width: 9px; height: 9px; }
+    .sidebar ::-webkit-scrollbar-thumb { background: #232c52; border-radius: 5px; border: 2px solid var(--ide-side); }
+    .sidebar ::-webkit-scrollbar-thumb:hover { background: #3a4576; }
+    .sidebar ::-webkit-scrollbar-track { background: transparent; }
+    .sidebar.drag-over { box-shadow: inset 0 0 0 2px var(--ide-accent); }
+    .side-view { display: none; flex-direction: column; min-height: 0; flex: 1;
+      scrollbar-width: thin; scrollbar-color: #232c52 transparent; }
+    .side-view.active { display: flex; }
+    /* Explorer's accordion stack scrolls as a whole when the sections
+       together outgrow the sidebar (short windows, everything expanded);
+       in normal conditions the files section flexes and lists scroll
+       internally instead. */
+    #view-explorer { overflow-y: auto; }
+    /* Settings view: its single .side-section is the scroll box —
+       flex:1 + min-height:0 sizes it to exactly the sidebar space
+       under the pinned title, and it scrolls internally (the same
+       .side-scroll pattern as Search/History). Without this the
+       settings were clipped by the locked shell on shorter windows
+       with no way to reach the Workspace buttons (Vikas, 16 Nov). */
+    #view-settings .side-section { flex: 1; min-height: 0; overflow-y: auto;
+      scrollbar-width: thin; scrollbar-color: #232c52 transparent; }
+    .side-title { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--ide-muted);
+      padding: 10px 14px 6px; display: flex; align-items: center; justify-content: space-between;
+      text-transform: uppercase; }
+    .side-title button { background: none; border: 0; color: var(--ide-muted); cursor: pointer;
+      font-size: 11px; padding: 2px 7px; border-radius: 4px; font-family: inherit; }
+    .side-title button:hover { color: #fff; background: var(--ide-hover); }
+
+    /* accordion sections (Explorer view) */
+    .side-sec { display: flex; flex-direction: column; border-top: 1px solid var(--ide-border); min-height: 0; }
+    .side-sec:first-child { border-top: 0; }
+    #sec-files { flex: 1 1 auto; }
+    .side-sec-head { display: flex; align-items: center; gap: 3px; padding: 4px 8px 4px 3px; cursor: pointer;
+      user-select: none; min-height: 24px; }
+    .side-sec-head:hover { background: rgba(255,255,255,.03); }
+    .side-sec-head .chev { font-size: 10px; color: var(--ide-muted); width: 16px; text-align: center;
+      transition: transform .13s ease; flex-shrink: 0; }
+    .side-sec:not(.collapsed) .side-sec-head .chev { transform: rotate(90deg); }
+    .side-sec-head .sec-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--ide-text);
+      text-transform: uppercase; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sec-acts { display: flex; gap: 1px; align-items: center; }
+    .sec-act { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
+      background: none; border: 0; color: var(--ide-muted); cursor: pointer; font-size: 13px; border-radius: 4px;
+      opacity: 0; transition: opacity .13s ease, background-color .13s ease, color .13s ease; }
+    .side-sec-head:hover .sec-act, .side-sec-head:focus-within .sec-act { opacity: 1; }
+    .sec-act:hover { color: #fff; background: var(--ide-hover); }
+    .side-sec-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .15s ease; min-height: 0; }
+    .side-sec.collapsed .side-sec-body { grid-template-rows: 0fr; }
+    .sec-inner { overflow: hidden; min-height: 0; display: flex; flex-direction: column; }
+
+    /* file rows — compact 22px tree rows */
+    .file-list { overflow-y: auto; padding: 0 0 6px; flex: 1; min-height: 0; position: relative; }
+    .file-list::before { content: ""; position: absolute; left: 15px; top: 0; bottom: 0; width: 1px;
+      background: rgba(255,255,255,.05); pointer-events: none; }
+    .file-item { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px 0 8px;
+      cursor: pointer; font-size: 13px; font-family: "JetBrains Mono", monospace; position: relative;
+      transition: background-color .12s ease; }
+    .file-item:hover { background: var(--ide-hover); }
+    .file-item.active { background: #182040; color: #fff; }
+    .file-item .fglyph { font-size: 11px; flex-shrink: 0; }
+    .file-item .fname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .file-item .fdirty { width: 7px; height: 7px; border-radius: 50%; background: #fbbf24; display: none; flex-shrink: 0; }
+    .file-item .fdirty.on { display: inline-block; }
+    .frow-acts, .srow-acts { display: none; gap: 1px; align-items: center; }
+    .file-item:hover .frow-acts, .snip-item:hover .srow-acts { display: inline-flex; }
+    .fact { width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;
+      background: none; border: 0; color: var(--ide-muted); cursor: pointer; font-size: 11px;
+      border-radius: 4px; padding: 0; }
+    .fact:hover { color: #fff; background: #2e3866; }
+    .fact.fdel:hover { color: #f87171; }
+    .fname-edit { flex: 1; min-width: 0; background: var(--ide-input); border: 1px solid var(--ide-accent);
+      color: #fff; font-family: "JetBrains Mono", monospace; font-size: 13px; height: 20px;
+      padding: 0 4px; border-radius: 3px; outline: none; }
+    /* .fname-edit removes its outline and its border never changes on
+       focus, so the focus ring below is its only focus indicator. */
+    .fname-edit:focus { box-shadow: 0 0 0 2px rgba(108, 123, 255, .45); }
+    .side-foot { font-size: 11px; color: var(--ide-muted); padding: 5px 12px 7px;
+      border-top: 1px solid var(--ide-border); flex-shrink: 0; }
+
+    /* samples / snippets / outline rows */
+    .sample-list, .snip-list, .ol-list { overflow-y: auto; max-height: 232px; padding: 0 0 6px; }
+    .sample-item, .snip-item, .ol-item { display: flex; align-items: center; gap: 6px; min-height: 22px;
+      padding: 1px 6px 1px 22px; cursor: pointer; font-size: 13px; transition: background-color .12s ease; }
+    .sample-item:hover, .snip-item:hover, .ol-item:hover { background: var(--ide-hover); }
+    .sample-item .sname, .snip-item .sname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .side-filter { margin: 2px 8px 6px; width: calc(100% - 16px); padding: 4px 8px; font-size: 12px; flex-shrink: 0; }
+    .ol-item { font-family: "JetBrains Mono", monospace; font-size: 12.5px; }
+    .ol-item .olg { flex-shrink: 0; width: 14px; text-align: center; font-style: normal; font-family: "Inter", sans-serif; font-weight: 700; font-size: 11px; }
+    .ol-k-def { color: #c792ea; } .ol-k-class { color: #ffcb6b; } .ol-k-var { color: #82aaff; }
+    .ol-item.cur { background: #2e3866; color: #fff; }
+    .ol-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .side-empty { font-size: 12px; color: var(--ide-muted); padding: 4px 12px 8px 22px; }
+
+    .side-section { padding: 0 16px 16px; }
+    .side-section label { font-size: 11px; color: var(--ide-muted); display: block; margin: 10px 0 4px;
+      text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+    /* sidebar form variants (absorbed from inline styles, 15 Nov 2026) */
+    .side-section label.gap-top { margin-top: 16px; }
+    .side-section label.check-row { display: flex; gap: 6px; align-items: center; font-size: 11px;
+      color: var(--ide-muted); text-transform: none; letter-spacing: 0; font-weight: 400; margin: 8px 0 0; }
+    .side-section label.check-row input { width: auto; }
+    .side-note { font-size: 11px; color: var(--ide-muted); }
+    .side-note.tight { margin: 0 0 4px; }
+    .side-note a { color: #9d6bff; }
+    .ide-input, .ide-select {
+      width: 100%; background: var(--ide-input); border: 1px solid transparent; color: var(--ide-text);
+      border-radius: 4px; padding: 6px 9px; font-size: 12.5px; font-family: inherit; box-sizing: border-box;
+    }
+    .ide-input:focus, .ide-select:focus { outline: none; border-color: var(--ide-accent); }
+    textarea.ide-input { font-family: "JetBrains Mono", monospace; resize: vertical; }
+    .ide-btn { background: var(--ide-accent); border: 0; color: #fff; border-radius: 4px; padding: 8px 12px;
+      font-size: 13px; font-weight: 600; cursor: pointer; width: 100%; margin-top: 8px;
+      transition: background-color .13s ease; }
+    .ide-btn:hover { background: #22d3ee; }
+    .ide-btn.ghost { background: transparent; border: 1px solid var(--ide-border); color: var(--ide-text); font-weight: 400; }
+    .ide-btn.ghost:hover { background: var(--ide-hover); color: #fff; }
+    .ide-btn:disabled { opacity: .5; cursor: not-allowed; }
+    .side-scroll { overflow-y: auto; flex: 1; min-height: 0; }
+
+    /* search view — grouped results with highlighted matches */
+    #view-search .side-section { padding-bottom: 6px; }
+    .search-count { font-size: 11px; color: var(--ide-muted); padding: 0 16px 6px; }
+    .search-file-head { display: flex; align-items: center; gap: 6px; padding: 9px 12px 2px; font-size: 12px;
+      font-family: "JetBrains Mono", monospace; color: var(--ide-text); }
+    .search-file-head .cnt { margin-left: auto; font-size: 10px; color: var(--ide-muted);
+      background: #1e2752; border-radius: 8px; padding: 0 6px; line-height: 15px; }
+    .search-hit { padding: 2px 12px 2px 20px; font-size: 12px; cursor: pointer; display: flex;
+      gap: 8px; align-items: baseline; transition: background-color .12s ease; }
+    .search-hit:hover { background: var(--ide-hover); }
+    .search-hit .sl-no { color: var(--ide-muted); font-size: 11px; font-family: "JetBrains Mono", monospace;
+      flex-shrink: 0; min-width: 26px; text-align: right; }
+    .search-hit .sl { color: var(--ide-text); font-family: "JetBrains Mono", monospace;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .search-hit mark { background: rgba(234,179,8,.45); color: #fff; border-radius: 2px; padding: 0 1px; }
+
+    .ai-box-ide { margin: 0 16px 16px; background: #111831; border: 1px solid var(--ide-border);
+      border-radius: 8px; padding: 12px; font-size: 13px; max-height: 300px; overflow-y: auto; }
+    .ai-box-ide h4 { margin: 0 0 8px; font-size: 13px; color: #9d6bff; }
+    .ai-box-ide p, .ai-box-ide li { line-height: 1.6; }
+    .ai-box-ide ul { padding-left: 18px; margin: 6px 0; }
+    /* AI view: quick actions are chips; the chat thread runs full-bleed */
+    .ai-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 12px; }
+    .chip { background: #141b3d; border: 1px solid var(--ide-border); color: var(--ide-text);
+      border-radius: 999px; padding: 5px 11px; font-size: 12px; cursor: pointer; font-family: "Inter", sans-serif;
+      transition: background-color .13s ease, color .13s ease; }
+    .chip:hover { background: var(--ide-hover); color: #fff; }
+    .chip:disabled { opacity: .5; cursor: not-allowed; }
+    .chip.primary { background: var(--ide-accent); border-color: var(--ide-accent); color: #fff; }
+    .chip.primary:hover { background: #22d3ee; }
+    .chip-off { display: none !important; }
+    #view-ai .ai-box-ide { flex: 1; max-height: none; margin: 0; border: 0; border-top: 1px solid var(--ide-border);
+      border-radius: 0; background: transparent; padding: 12px 16px; }
+    /* AI SETTINGS scrolls inside its own capped box (Vikas, 15 Nov 2026)
+       instead of eating the chat thread's height — the freed space goes
+       to #ai-output, which flexes. Key field + Save stay visible; the
+       help paragraphs scroll beneath them. */
+    #view-ai #ai-output { min-height: 0; }
+    #view-ai .ai-settings { max-height: 188px; overflow-y: auto; flex-shrink: 0;
+      scrollbar-width: thin; scrollbar-color: #232c52 transparent; }
+    #ai-output .ai-hint { color: var(--ide-muted); }
+
+    .hist-item-ide { border-bottom: 1px solid var(--ide-border); padding: 9px 16px; }
+    .hist-item-ide:hover { background: rgba(255,255,255,.02); }
+    .hist-item-ide .meta { font-size: 11px; color: var(--ide-muted); margin-bottom: 5px;
+      font-family: "JetBrains Mono", monospace; }
+    .hist-item-ide pre { font-size: 11px; max-height: 76px; overflow: hidden; margin: 0 0 7px;
+      font-family: "JetBrains Mono", monospace; white-space: pre-wrap; color: var(--ide-muted); }
+    .hist-item-ide .row { display: flex; gap: 6px; }
+    .mini-btn { background: #1e2752; border: 0; color: #fff; border-radius: 4px; padding: 5px 10px;
+      font-size: 12px; cursor: pointer; transition: background-color .13s ease; }
+    .mini-btn:hover { background: #2e3866; }
+    .mini-btn.primary { background: var(--ide-accent); }
+    .mini-btn.toggle.on { background: var(--ide-accent); }
+
+    /* settings view */
+    .swatches { display: flex; gap: 8px; margin: 2px 0 9px; }
+    .swatch { width: 26px; height: 26px; border-radius: 6px; border: 2px solid transparent; cursor: pointer;
+      padding: 0; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); transition: transform .12s ease, border-color .12s ease; }
+    .swatch:hover { transform: scale(1.08); }
+    .swatch.on { border-color: var(--ide-accent); }
+    .font-row { display: flex; gap: 8px; align-items: center; }
+    .font-row input[type="range"] { flex: 1; accent-color: var(--ide-accent); height: 20px; min-width: 0; }
+    #fs-val { font-size: 12px; color: var(--ide-muted); }
+    .set-row { display: flex; align-items: center; justify-content: space-between; padding: 3px 0; font-size: 13px; }
+
+    /* activity-bar problems badge */
+    .activity-bar button .ab-badge { position: absolute; top: 5px; right: 5px; background: #eab308; color: #0d1330;
+      font-size: 9px; font-weight: 700; border-radius: 8px; padding: 0 5px; line-height: 14px;
+      font-family: "Inter", sans-serif; pointer-events: none; }
+
+    /* main column */
+    .main-col { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    .tab-bar { display: flex; background: var(--ide-side); border-bottom: 1px solid var(--ide-border);
+      align-items: stretch; min-height: 32px; overflow-x: auto; flex-shrink: 0; }
+    #tabs { display: flex; }
+    .tab { display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 12.5px;
+      font-family: "JetBrains Mono", monospace; background: var(--ide-tab); color: var(--ide-muted);
+      border-right: 1px solid var(--ide-border); cursor: pointer; white-space: nowrap; user-select: none; }
+    .tab.active { background: var(--ide-bg); color: #fff; box-shadow: inset 0 1px 0 var(--ide-accent); }
+    .tab .dot { width: 7px; height: 7px; border-radius: 50%; background: #fbbf24; display: none; }
+    .tab.dirty .dot { display: inline-block; }
+    .tab.dirty .x { display: none; }
+    .tab .x { background: none; border: 0; color: inherit; cursor: pointer; font-size: 13px; padding: 2px 4px;
+      border-radius: 4px; }
+    .tab .x:hover { background: #2e3866; color: #fff; }
+    .tab-actions { margin-left: auto; display: flex; align-items: center; gap: 2px; padding: 0 8px; }
+    .tab-actions button { background: none; border: 0; color: var(--ide-muted); cursor: pointer;
+      font-size: 14px; padding: 6px 8px; border-radius: 4px; }
+    .tab-actions button:hover { color: #fff; background: var(--ide-hover); }
+    .tab-actions button.run { color: #fff; background: var(--ide-accent); font-weight: 700; font-size: 12px;
+      padding: 6px 14px; font-family: "Inter", sans-serif; }
+    .tab-actions button.run:hover { background: #22d3ee; }
+    .tab-actions button.run:disabled { opacity: .5; }
+
+    .breadcrumbs { padding: 4px 14px; font-size: 12px; color: var(--ide-muted); background: var(--ide-bg);
+      border-bottom: 1px solid var(--ide-border); font-family: "JetBrains Mono", monospace; flex-shrink: 0; }
+    .breadcrumbs .sep { margin: 0 6px; }
+
+    #editor-host { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+    /* Monaco mounts here (Code Studio 2.0) */
+    #monaco-host { position: absolute; inset: 0; }
+    /* sidebar drag handle (width persists) */
+    .sidebar-resize { width: 5px; background: transparent; cursor: ew-resize; flex-shrink: 0; touch-action: none; z-index: 6; }
+    .sidebar-resize:hover { background: var(--ide-accent); }
+    /* Ctrl+I inline AI prompt, floated over the editor near the cursor */
+    #inline-ai { position: absolute; z-index: 30; width: min(480px, calc(100% - 24px));
+      background: #111831; border: 1px solid var(--ide-accent); border-radius: 6px;
+      box-shadow: 0 8px 28px rgba(0,0,0,.55); padding: 8px; display: none; }
+    #inline-ai.on { display: block; }
+    #inline-ai input { width: 100%; box-sizing: border-box; background: var(--ide-input);
+      border: 1px solid transparent; color: #fff; border-radius: 4px; padding: 8px 10px;
+      font-size: 13px; font-family: "Inter", sans-serif; }
+    #inline-ai input:focus { outline: none; border-color: var(--ide-accent); }
+    #inline-ai .ia-hint { font-size: 11px; color: var(--ide-muted); padding: 6px 2px 0; }
+    /* AI diff overlay: proposed edit shown as a Monaco diff editor */
+    #diff-overlay { position: absolute; inset: 0; z-index: 25; display: none;
+      flex-direction: column; background: var(--ide-bg); }
+    #diff-overlay.on { display: flex; }
+    #diff-overlay .diff-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+      background: #111831; border-bottom: 1px solid var(--ide-border); font-size: 12px; }
+    #diff-overlay .diff-bar .t { font-weight: 700; color: #fff; }
+    #diff-overlay .diff-bar .sp { flex: 1; }
+    #diff-host { flex: 1; min-height: 0; position: relative; }
+    /* clickable traceback frames in the terminal */
+    #console .tb-link { color: #7dd3fc; text-decoration: underline; cursor: pointer; white-space: nowrap; }
+    #console .tb-link:hover { color: #bae6fd; }
+    /* AI Fix row appended under a failed run */
+    .ai-fix-row { padding: 6px 0 2px; }
+    .ai-fix-btn { background: #1e2752; border: 1px solid var(--ide-border); color: #fff; border-radius: 4px;
+      font-size: 12px; padding: 5px 12px; cursor: pointer; font-family: "Inter", sans-serif; }
+    .ai-fix-btn:hover { background: var(--ide-accent); }
+    /* AI chat thread (sidebar) */
+    .ai-msg { margin-bottom: 10px; }
+    .ai-msg.user .ai-bubble { background: #2e3866; color: #fff; border-radius: 8px; padding: 8px 10px; }
+    .ai-msg .who { font-size: 10px; font-weight: 700; letter-spacing: .06em; color: var(--ide-muted); margin-bottom: 3px; }
+    #ai-chat-bar { display: flex; gap: 6px; margin: 0 16px 12px; }
+    #ai-chat-input { flex: 1; }
+    #ai-chat-send { width: auto; margin-top: 0; padding: 8px 14px; }
+    /* packages (Settings) */
+    .pkg-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 13px; }
+    .pkg-row .pkg-name { flex: 1; font-family: "JetBrains Mono", monospace; }
+    .pkg-row .pkg-state { font-size: 11px; color: var(--ide-muted); }
+    .pkg-row .pkg-state .pkg-ver { color: #34d399; }
+    .pkg-spin { display: inline-block; animation: pkgspin 1s linear infinite; }
+    @keyframes pkgspin { to { transform: rotate(360deg); } }
+    /* P2-58: plain-text fallback editor (when the Monaco CDN fails)
+       — fill the editor pane like the real editor, same mono font. */
+    #editor-fallback { width: 100%; height: calc(100% - 34px); min-height: 160px; box-sizing: border-box;
+      background: #0b1128; color: #eef1ff; border: 0; resize: none; outline: none; padding: 10px 12px;
+      font-family: "JetBrains Mono", monospace; font-size: 14px; line-height: 1.6; tab-size: 4; }
+    #editor-fallback:focus-visible { outline: 2px solid var(--ide-accent); outline-offset: -2px; }
+    .cm-fallback-note { background: #3d2c00; color: #fbbf24; font-size: 12px; padding: 7px 12px;
+      border-bottom: 1px solid var(--ide-border); line-height: 1.5; }
+    .welcome { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      background: var(--ide-bg); z-index: 5; }
+    .welcome-inner { text-align: center; max-width: 520px; padding: 20px; }
+    .welcome-inner h1 { color: #fff; font-size: 22px; margin: 0 0 8px; }
+    .welcome-inner p { color: var(--ide-muted); font-size: 13px; }
+    .welcome-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 18px; text-align: left; }
+    .welcome-keys div { background: var(--ide-side); border: 1px solid var(--ide-border); border-radius: 8px;
+      padding: 10px 14px; font-size: 12px; }
+    .welcome-keys kbd { background: var(--ide-input); border-radius: 4px; padding: 2px 7px;
+      font-family: "JetBrains Mono", monospace; font-size: 11px; }
+    .welcome-cta { margin-top: 16px; }
+    #welcome-new { width: auto; padding: 10px 28px; }
+
+    /* find bar — wraps on narrow screens so the close button stays reachable (P2-30) */
+    .findbar { display: none; align-items: center; gap: 6px; padding: 6px 12px; background: var(--ide-side);
+      border-bottom: 1px solid var(--ide-border); flex-shrink: 0; flex-wrap: wrap; }
+    .findbar.on { display: flex; }
+    .findbar input { background: var(--ide-input); border: 1px solid transparent; color: var(--ide-text);
+      border-radius: 4px; padding: 5px 9px; font-size: 12px; flex: 1 1 160px; min-width: 120px; }
+    .findbar input:focus { outline: none; border-color: var(--ide-accent); }
+    .findbar .cnt { font-size: 11px; color: var(--ide-muted); min-width: 70px; }
+    .findbar button { background: none; border: 0; color: var(--ide-muted); cursor: pointer; font-size: 13px;
+      padding: 4px 7px; border-radius: 4px; }
+    .findbar button:hover { color: #fff; background: var(--ide-hover); }
+
+    /* bottom panel — FIXED height (Vikas, 15 Nov 2026): the console keeps
+       one constant size and scrolls internally; the editor takes the rest
+       of the column, also scrolling internally. No drag-resize and no
+       persisted heights — nothing grows or shifts as output arrives.
+       (The ⛶ toggle still offers a deliberate 60% mode via inline height.) */
+    .panel { flex: 0 0 auto; height: 240px; display: flex; flex-direction: column; position: relative;
+      background: var(--ide-side); border-top: 1px solid var(--ide-border); flex-shrink: 0; }
+    /* hidden console (hide/unhide feature): display:none lets the
+       editor flex into the freed space; the 240px / 60% height modes
+       are untouched, so unhiding restores them exactly */
+    .panel.hidden { display: none; }
+    /* smart-scroll pill: appears when new output lands while the reader
+       is scrolled up in the terminal */
+    #term-jump { position: absolute; right: 12px; bottom: 10px; z-index: 5; background: var(--ide-accent);
+      color: #fff; border: 0; border-radius: 999px; padding: 5px 12px; font-size: 11.5px; font-weight: 600;
+      cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.45); font-family: "Inter", sans-serif; }
+    #term-jump:hover { background: #22d3ee; }
+    .panel-tabs { display: flex; align-items: center; gap: 2px; padding: 0 12px; flex-shrink: 0;
+      border-bottom: 1px solid var(--ide-border); }
+    .panel-tabs button.ptab { background: none; border: 0; color: var(--ide-muted); font-size: 11px;
+      font-weight: 700; letter-spacing: .06em; padding: 8px 10px; cursor: pointer;
+      border-bottom: 2px solid transparent; font-family: "Inter", sans-serif; }
+    .panel-tabs button.ptab.active { color: #fff; border-bottom-color: var(--ide-accent); }
+    .panel-tabs button.ptab .badge { background: #f87171; color: #fff; border-radius: 10px; font-size: 10px;
+      padding: 1px 7px; margin-left: 6px; }
+    .panel-actions { margin-left: auto; display: flex; gap: 2px; }
+    .panel-actions button { background: none; border: 0; color: var(--ide-muted); cursor: pointer;
+      font-size: 14px; padding: 6px 8px; border-radius: 4px; }
+    .panel-actions button:hover { color: #fff; background: var(--ide-hover); }
+    .panel-body { flex: 1; min-height: 0; position: relative; }
+    .pview { display: none; height: 100%; flex-direction: column; min-height: 0; }
+    .pview.active { display: flex; }
+    #console { flex: 1; overflow-y: auto; padding: 10px 16px; font-family: "JetBrains Mono", monospace;
+      font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
+    #console .err { color: #f87171; } #console .ok-meta { color: #34d399; } #console .dim { color: var(--ide-muted); }
+    /* interactive stdin line (appears inside the terminal while program waits) */
+    .stdin-line { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+    .stdin-prompt { color: #c4b5fd; white-space: pre-wrap; }
+    .stdin-field { flex: 1; background: transparent; border: 0; border-bottom: 1px solid var(--ide-accent);
+      color: #fff; font-family: "JetBrains Mono", monospace; font-size: 13px; outline: none; padding: 2px 4px; }
+    /* The stdin underline never changes on focus, so keyboard focus
+       gets an outline instead of relying on the removed one. */
+    .stdin-field:focus-visible { outline: 2px solid var(--ide-accent); outline-offset: 2px; }
+    .stdin-eof { background: #1e2752; border: 0; color: var(--ide-muted); border-radius: 4px;
+      font-size: 10px; padding: 3px 8px; cursor: pointer; font-family: "Inter", sans-serif; }
+    .stdin-eof:hover { color: #fff; background: #2e3866; }
+    @keyframes blink { 50% { opacity: .35; } }
+    #problems-list, #outhist-list { flex: 1; overflow-y: auto; padding: 8px 0; }
+    .prob-item { padding: 8px 16px; font-size: 12px; display: flex; gap: 10px; cursor: pointer; }
+    .prob-item:hover { background: var(--ide-hover); }
+    .prob-item .pl { font-family: "JetBrains Mono", monospace; color: #fbbf24; }
+    .prob-item .pm { font-family: "JetBrains Mono", monospace; color: var(--ide-text); }
+    .oh-item { border-bottom: 1px solid var(--ide-border); padding: 10px 16px; }
+    .oh-item .meta { font-size: 11px; color: var(--ide-muted); margin-bottom: 6px;
+      display: flex; gap: 10px; align-items: center; }
+    .oh-item .badge-ok { color: #34d399; } .oh-item .badge-err { color: #f87171; }
+    .oh-item pre { font-family: "JetBrains Mono", monospace; font-size: 12px; white-space: pre-wrap;
+      margin: 0; max-height: 140px; overflow: hidden; }
+    .empty-note { padding: 24px; text-align: center; color: var(--ide-muted); font-size: 13px; }
+
+    /* status bar */
+    .status-bar { height: 24px; background: var(--ide-accent); color: #fff; display: flex; align-items: center;
+      font-size: 11.5px; padding: 0 12px; gap: 12px; flex-shrink: 0; user-select: none; }
+    .status-bar .st-item { display: flex; align-items: center; gap: 6px; cursor: default; }
+    .status-bar button.st-item { background: none; border: 0; color: #fff; cursor: pointer; font-size: 12px;
+      padding: 3px 8px; border-radius: 3px; font-family: inherit; }
+    .status-bar button.st-item:hover { background: rgba(255,255,255,.15); }
+    .status-bar .right { margin-left: auto; display: flex; gap: 16px; align-items: center; }
+    #st-file { font-family: "JetBrains Mono", monospace; }
+
+    /* mobile sidebar close (P2-31): hidden on desktop, shown ≤860px */
+    .sidebar-close { display: none; }
+    #sidebar-backdrop { display: none; }
+
+    @media (max-width: 860px) {
+      .sidebar { position: absolute; z-index: 40; height: 100%; box-shadow: 8px 0 24px rgba(0,0,0,.5);
+        transform: translateX(-100%); transition: transform .2s; }
+      .sidebar.open { transform: none; }
+      /* touch has no hover: keep section + row actions visible */
+      .sec-act { opacity: 1; }
+      .frow-acts, .srow-acts { display: inline-flex; }
+      .activity-bar { width: 42px; } .activity-bar button { width: 42px; }
+      .welcome-keys { grid-template-columns: 1fr; }
+      /* status bar (P2-29): hide low-value items, scroll the rest */
+      .status-bar { gap: 8px; padding: 0 8px; overflow-x: auto; }
+      .status-bar .st-hide-sm { display: none; }
+      .sidebar-close { display: block; position: absolute; top: 8px; right: 8px; z-index: 50; background: none; border: 0; color: var(--ide-muted); font-size: 16px; cursor: pointer; padding: 6px 10px; border-radius: 4px; }
+      .sidebar-close:hover { color: #fff; background: var(--ide-hover); }
+      #sidebar-backdrop.on { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 30; }
+    }
+  </style>
+<script src="../assets/js/error-reporter.js?v=1"></script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6717379941977351"
+     crossorigin="anonymous"></script>
+</head>
+<body class="ide-page">
+
+<div id="site-nav"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<main>
+  <div class="ide" id="ide">
+    <!-- activity bar -->
+    <div class="activity-bar">
+      <button data-view="explorer" class="active" title="Explorer" aria-label="Explorer">📁<span class="tip">Explorer</span></button>
+      <button data-view="search" title="Search" aria-label="Search in files">🔍<span class="tip">Search in files</span></button>
+      <button data-view="ai" title="AI Assistant" aria-label="AI Assistant">✨<span class="tip">AI Assistant</span></button>
+      <button data-view="history" title="History" aria-label="Code history">🕘<span class="tip">Code history</span></button>
+      <div class="spacer"></div>
+      <button id="activity-problems" title="Problems" aria-label="Problems" style="display:none">⚠️<span class="ab-badge" id="activity-problems-badge">0</span><span class="tip">Problems</span></button>
+      <button data-view="settings" title="Settings" aria-label="Editor settings">⚙️<span class="tip">Editor settings</span></button>
+    </div>
+
+    <!-- sidebar -->
+    <div class="sidebar" id="sidebar">
+      <button class="sidebar-close" id="sidebar-close-btn" title="Close panel" aria-label="Close panel">✕</button>
+      <div class="side-view active" id="view-explorer">
+        <div class="side-sec" id="sec-files">
+          <div class="side-sec-head" data-sec="files" role="button" tabindex="0" aria-expanded="true">
+            <span class="chev">▸</span><span class="sec-label">Explorer</span>
+            <span class="sec-acts">
+              <button class="sec-act" id="new-file-btn" title="New file">＋</button>
+              <button class="sec-act" id="share-btn" title="Share workspace link">🔗</button>
+              <button class="sec-act" id="download-btn" title="Download current file (.py)">⬇️</button>
+            </span>
+          </div>
+          <div class="side-sec-body"><div class="sec-inner">
+            <div class="file-list" id="file-list"></div>
+            <div class="side-foot" id="explorer-foot"></div>
+          </div></div>
+        </div>
+        <div class="side-sec" id="sec-samples">
+          <div class="side-sec-head" data-sec="samples" role="button" tabindex="0" aria-expanded="true">
+            <span class="chev">▸</span><span class="sec-label">Samples</span>
+          </div>
+          <div class="side-sec-body"><div class="sec-inner">
+            <div class="sample-list" id="sample-list"></div>
+          </div></div>
+        </div>
+        <div class="side-sec" id="sec-snippets">
+          <div class="side-sec-head" data-sec="snippets" role="button" tabindex="0" aria-expanded="true">
+            <span class="chev">▸</span><span class="sec-label">Snippets</span>
+            <span class="sec-acts">
+              <button class="sec-act" id="save-snippet-btn" title="Save current file as a snippet">＋</button>
+            </span>
+          </div>
+          <div class="side-sec-body"><div class="sec-inner">
+            <input class="ide-input side-filter" id="snippet-filter" placeholder="Filter snippets…" aria-label="Filter snippets">
+            <div class="snip-list" id="snip-list"></div>
+          </div></div>
+        </div>
+        <div class="side-sec" id="sec-outline">
+          <div class="side-sec-head" data-sec="outline" role="button" tabindex="0" aria-expanded="true">
+            <span class="chev">▸</span><span class="sec-label">Outline</span>
+          </div>
+          <div class="side-sec-body"><div class="sec-inner">
+            <input class="ide-input side-filter" id="outline-filter" placeholder="Filter symbols…" aria-label="Filter outline symbols">
+            <div class="ol-list" id="outline-list"></div>
+          </div></div>
+        </div>
+      </div>
+
+      <div class="side-view" id="view-search">
+        <div class="side-title">SEARCH</div>
+        <div class="side-section">
+          <input class="ide-input" id="search-input" placeholder="Search in all files…" aria-label="Search in all files">
+        </div>
+        <div class="search-count" id="search-count"></div>
+        <div class="side-scroll" id="search-results"></div>
+      </div>
+
+      <div class="side-view" id="view-ai">
+        <div class="side-title">AI ASSISTANT <span><button id="ai-clear-btn" title="Clear the chat thread">Clear</button></span></div>
+        <div class="ai-chips">
+          <button class="chip primary" id="ai-generate-btn">✨ Generate code</button>
+          <button class="chip" id="explain-code-btn">💡 Explain file</button>
+          <button class="chip chip-off" id="explain-error-btn">❓ Explain error</button>
+          <button class="chip chip-off" id="fix-code-btn">🔧 Fix last error</button>
+          <button class="chip" id="trace-code-btn">🔍 Trace code</button>
+        </div>
+        <div class="ai-box-ide" id="ai-output">
+          <p class="ai-hint">Ask the AI to write code, explain your file, or fix an error. Runs on the site backend — no setup needed.</p>
+        </div>
+        <div id="ai-chat-bar">
+          <input class="ide-input" id="ai-chat-input" placeholder="Ask about your code…" aria-label="Ask the AI about your code">
+          <button class="ide-btn" id="ai-chat-send">Ask</button>
+        </div>
+        <div class="side-title">AI SETTINGS</div>
+        <div class="side-section ai-settings">
+          <label for="ai-key">API key (optional fallback)</label>
+          <input class="ide-input" type="password" id="ai-key" placeholder="AIza..." autocomplete="off">
+          <label class="check-row"><input type="checkbox" id="ai-remember" checked> Remember this key in this browser</label>
+          <button class="ide-btn ghost" id="ai-save">Save key</button>
+          <p class="side-note">Your key is stored in this browser only — it never leaves your device except to call the Gemini API. With "Remember" off it is kept for this session only and never stored. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get a free Gemini key →</a></p>
+          <p class="side-note">A saved key is used when the daily AI limit is reached, so you can keep going.</p>
+        </div>
+      </div>
+
+      <div class="side-view" id="view-history">
+        <div class="side-title">CODE HISTORY</div>
+        <div class="side-scroll" id="hist-list"></div>
+      </div>
+
+      <div class="side-view" id="view-settings">
+        <div class="side-title">EDITOR SETTINGS</div>
+        <div class="side-section">
+          <label for="theme-select">Color theme</label>
+          <div class="swatches" id="theme-swatches">
+            <button class="swatch" data-theme-val="midnight" title="Midnight (Skillzify)" aria-label="Midnight (Skillzify) editor theme" style="background:linear-gradient(135deg,#0b1128 55%,#9d6bff 55%)"></button>
+            <button class="swatch" data-theme-val="dracula" title="Dracula" aria-label="Dracula editor theme" style="background:linear-gradient(135deg,#282a36 55%,#ff79c6 55%)"></button>
+            <button class="swatch" data-theme-val="material-darker" title="Material Darker" aria-label="Material Darker editor theme" style="background:linear-gradient(135deg,#212121 55%,#c792ea 55%)"></button>
+            <button class="swatch" data-theme-val="nord" title="Nord" aria-label="Nord editor theme" style="background:linear-gradient(135deg,#2e3440 55%,#88c0d0 55%)"></button>
+            <button class="swatch" data-theme-val="monokai" title="Monokai" aria-label="Monokai editor theme" style="background:linear-gradient(135deg,#272822 55%,#a6e22e 55%)"></button>
+            <button class="swatch" data-theme-val="eclipse" title="Eclipse (light)" aria-label="Eclipse (light) editor theme" style="background:linear-gradient(135deg,#ffffff 55%,#7a3e9d 55%)"></button>
+          </div>
+          <select class="ide-select" id="theme-select">
+            <option value="midnight">Midnight (Skillzify)</option>
+            <option value="dracula">Dracula</option>
+            <option value="material-darker">Material Darker</option>
+            <option value="nord">Nord</option>
+            <option value="monokai">Monokai</option>
+            <option value="eclipse">Eclipse (light)</option>
+          </select>
+          <label>Font size</label>
+          <div class="font-row">
+            <button class="mini-btn" id="fs-down">A−</button>
+            <input type="range" id="fs-range" min="10" max="24" step="1" value="14" aria-label="Font size">
+            <span id="fs-val">14px</span>
+            <button class="mini-btn" id="fs-up">A＋</button>
+          </div>
+          <label for="tabsize-select">Indentation</label>
+          <select class="ide-select" id="tabsize-select">
+            <option value="2">2 spaces</option>
+            <option value="4" selected>4 spaces</option>
+            <option value="8">8 spaces</option>
+          </select>
+          <label>Options</label>
+          <div class="set-row"><span>Word wrap</span><button class="mini-btn toggle" id="wrap-btn">Wrap: off</button></div>
+          <div class="set-row"><span>Minimap</span><button class="mini-btn toggle" id="minimap-btn">Minimap: on</button></div>
+          <label class="gap-top">Packages</label>
+          <p class="side-note tight">Install Python libraries into this browser — they stay installed on this device and come back automatically, even after a refresh.</p>
+          <div id="pkg-list"></div>
+          <label class="gap-top">Workspace</label>
+          <button class="ide-btn ghost" id="upload-btn">⬆ Import .py file</button>
+          <button class="ide-btn ghost" id="reset-ws-btn">🗑 Reset workspace</button>
+          <button class="ide-btn ghost" id="restore-ws-btn" style="display:none">↩ Restore backed-up workspace</button>
+        </div>
+      </div>
+    </div>
+    <div class="sidebar-resize" id="sidebar-resize" title="Drag to resize the sidebar"></div>
+    <div id="sidebar-backdrop"></div>
+
+    <!-- main column -->
+    <div class="main-col">
+      <div class="tab-bar">
+        <div id="tabs"></div>
+        <div class="tab-actions">
+          <button id="find-btn" title="Find (Ctrl+F)">🔍</button>
+          <button class="run" id="run-btn" disabled title="Run (Ctrl+Enter)">▶ Run</button>
+          <button id="stuck-btn" title="Stuck? Ask the community">🆘 Stuck?</button>
+          <button id="stop-btn" disabled title="Stop">⏹</button>
+        </div>
+      </div>
+      <div class="breadcrumbs" id="breadcrumbs">explorer <span class="sep">›</span> main.py</div>
+      <div class="findbar" id="findbar">
+        <input id="find-input" placeholder="Find" aria-label="Find in file">
+        <input id="replace-input" placeholder="Replace" style="display:none" aria-label="Replace in file">
+        <span class="cnt" id="find-count"></span>
+        <button id="find-prev" title="Previous">↑</button>
+        <button id="find-next" title="Next">↓</button>
+        <button id="replace-one" style="display:none" title="Replace">Replace</button>
+        <button id="replace-all" style="display:none" title="Replace all">All</button>
+        <button id="find-close" title="Close">✕</button>
+      </div>
+      <div id="editor-host">
+        <div class="welcome" id="welcome">
+          <div class="welcome-inner">
+            <h1>⚡ Skillzify Code Studio</h1>
+            <p>A complete Python IDE in your browser. Multiple files, terminal, problems panel, AI assistant — no setup.</p>
+            <div class="welcome-keys">
+              <div><kbd>Ctrl+Enter</kbd> &nbsp;Run current file</div>
+              <div><kbd>Ctrl+S</kbd> &nbsp;Save workspace</div>
+              <div><kbd>Ctrl+F</kbd> &nbsp;Find &nbsp;·&nbsp; <kbd>Ctrl+H</kbd> replace</div>
+              <div><kbd>Ctrl+B</kbd> &nbsp;Toggle sidebar</div>
+              <div><kbd>Ctrl+I</kbd> &nbsp;AI inline edit at the cursor</div>
+              <div><kbd>Right-click</kbd> &nbsp;AI: explain / improve selection</div>
+            </div>
+            <p class="welcome-cta"><button class="ide-btn" id="welcome-new">＋ New Python file</button></p>
+          </div>
+        </div>
+      </div>
+      <!-- bottom panel: terminal / problems / output history -->
+      <div class="panel" id="panel">
+        <button id="term-jump" class="chip-off" title="Jump to the latest output">↓ New output</button>
+        <div class="panel-tabs">
+          <button class="ptab active" data-ptab="terminal">TERMINAL</button>
+          <button class="ptab" data-ptab="problems">PROBLEMS <span class="badge" id="prob-badge" style="display:none">0</span></button>
+          <button class="ptab" data-ptab="outhist">OUTPUT HISTORY</button>
+          <div class="panel-actions">
+            <button id="restart-kernel-btn" title="Restart the Python kernel (fresh runtime, files kept)">🔄</button>
+            <button id="copy-out-btn" title="Copy terminal output">📋</button>
+            <button id="clear-out-btn" title="Clear terminal">🗑</button>
+            <button id="panel-toggle" title="Maximize / restore panel">⛶</button>
+            <button id="panel-hide-btn" title="Hide console">✕</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="pview active" id="pview-terminal">
+            <div id="console"><div class="dim">Press ▶ Run — when your program calls input(), type right here in the terminal.</div></div>
+          </div>
+          <div class="pview" id="pview-problems"><div id="problems-list"><div class="empty-note">No problems detected. Run your code or press the ✓ check to analyze.</div></div></div>
+          <div class="pview" id="pview-outhist"><div id="outhist-list"><div class="empty-note">No runs yet — output history appears here.</div></div></div>
+        </div>
+      </div>
+      <!-- status bar -->
+      <div class="status-bar">
+        <button class="st-item" id="panel-toggle-vis" title="Show/hide console">🖥</button>
+        <button class="st-item" id="st-run" title="Run current file">▶</button>
+        <span class="st-item" id="st-lang">🐍 Python 3.11</span>
+        <button class="st-item" id="st-check" title="Check for problems">✓ 0 problems</button>
+        <span class="st-item" id="st-file">main.py</span>
+        <div class="right">
+          <span class="st-item" id="st-save" title="Workspace save status">Saved ✓</span>
+          <span class="st-item st-hide-sm" id="st-pos">Ln 1, Col 1</span>
+          <span class="st-item st-hide-sm" id="st-tabsize">Spaces: 4</span>
+          <span class="st-item st-hide-sm">UTF-8</span>
+          <button class="st-item" id="st-theme" title="Editor theme">Dracula</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<input type="file" id="upload-input" accept=".py,.txt" style="display:none" aria-label="Upload a Python file">
+
+<div id="site-footer"></div>
+
+<script src="../assets/js/nav.js"></script>
+<script src="../assets/js/footer.js"></script>
+<script src="../assets/js/app.js?v=7"></script>
+<script src="../assets/js/activity.js?v=12"></script>
+<script src="../assets/js/palette.js?v=3"></script>
+<script src="https://www.gstatic.com/firebasejs/11.3.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/11.3.1/firebase-auth-compat.js"></script>
+<script src="../assets/js/auth.js?v=10"></script>
+<script src="../assets/js/sync.js?v=23"></script>
+<script src="../assets/js/lazy.js?v=2"></script>
+<script>
+  /* Monaco (the VS Code editor engine), pinned 0.45.0 on jsDelivr.
+     SKZ_MONACO_VS is the single place the base lives — compiler.js
+     reads it for the AMD paths + the worker bootstrap.
+     LOADED LAST ON PURPOSE (15 Nov 2026): the loader installs a
+     global AMD define, and every UMD script that evaluates while it
+     exists — the Firebase compat builds above, dynamically-injected
+     Pyodide — registers as an AMD module instead of setting its
+     window global. That broke sign-in on this page alone (firebase
+     never appeared, so the nav showed "Login" while other pages
+     showed the signed-in state) and the Python runtime. Keep this
+     block after the Firebase tags, immediately before compiler.js
+     (the consumer of require). */
+  window.SKZ_MONACO_VS = "https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs";
+  var require = { paths: { vs: window.SKZ_MONACO_VS } };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs/loader.js"></script>
+<script src="../assets/js/compiler.js?v=31"></script>
+</body>
+</html>

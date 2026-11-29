@@ -31,7 +31,7 @@ Include:
 ## Scope
 
 In scope:
-- `index.html`, `learn.html`, `compiler.html`, `dashboard.html`, `profile.html`, `reference.html`, `auth.html` and all assets under `assets/`
+- `index.html`, `pages/learn.html`, `pages/compiler.html`, `pages/dashboard.html`, `pages/profile.html`, `pages/reference.html`, `pages/auth.html` and all assets under `assets/`
 - The Android app under `android/` (Kotlin/Jetpack Compose, Chaquopy runtime, Firebase Authentication)
 - The optional backend proxy `server.js` (Express `/api/explain` endpoint)
 

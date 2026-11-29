@@ -6,6 +6,12 @@
    ============================================================ */
 (function () {
   "use strict";
+  /* Restructure (29 Nov 2026): content pages live in pages/, index
+     at the root. SK_UP climbs to the root (index.html, assets/);
+     SK_PG reaches the moved pages. Each is "" at its own level. */
+  var SK_IN_PAGES = location.pathname.indexOf("/pages/") >= 0;
+  var SK_UP = SK_IN_PAGES ? "../" : "";
+  var SK_PG = SK_IN_PAGES ? "" : "pages/";
 
   var EX = window.SkillzifyPracticeData || [];
   var A = window.SkillzifyActivity;
@@ -1204,7 +1210,7 @@
     // fetch is only the fallback if ai.js failed to load.
     try {
       if (window.SkillzifyAI && typeof window.SkillzifyAI.warmup === "function") window.SkillzifyAI.warmup();
-      else fetch("api/health", { method: "GET", cache: "no-store" }).catch(function () {});
+      else fetch(SK_UP + "api/health", { method: "GET", cache: "no-store" }).catch(function () {});
     } catch (e) {}
     initFilters();
     // P2-54: resolve the auth state BEFORE the first render, so the

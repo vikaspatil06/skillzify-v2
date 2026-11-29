@@ -15,6 +15,12 @@
    ============================================================ */
 (function () {
   "use strict";
+  /* Restructure (29 Nov 2026): content pages live in pages/, index
+     at the root. SK_UP climbs to the root (index.html, assets/);
+     SK_PG reaches the moved pages. Each is "" at its own level. */
+  var SK_IN_PAGES = location.pathname.indexOf("/pages/") >= 0;
+  var SK_UP = SK_IN_PAGES ? "../" : "";
+  var SK_PG = SK_IN_PAGES ? "" : "pages/";
 
   var API_BASE = "https://skillzify-v2.onrender.com";
   var KEY_STORE = "skillzify_ai_key";
@@ -143,7 +149,7 @@
   // auth.html and back to the dashboard). All DAILY_CAP error sites
   // must go through this helper; none hardcodes the link anymore.
   function capLink() {
-    return uid() ? "" : ' <a href="auth.html">Sign in for 10 AI answers/day</a>';
+    return uid() ? "" : ' <a href="' + SK_PG + 'auth.html">Sign in for 10 AI answers/day</a>';
   }
 
   // Today's AI usage for the requester (GET /api/usage): { used, cap,

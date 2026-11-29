@@ -1,7 +1,14 @@
 /* Skillzify Command Palette — GitHub-style Cmd+K / Ctrl+K quick navigation */
 (function () {
   "use strict";
+  /* Restructure (29 Nov 2026): content pages live in pages/, index
+     at the root. SK_UP climbs to the root (index.html, assets/);
+     SK_PG reaches the moved pages. Each is "" at its own level. */
+  var SK_IN_PAGES = location.pathname.indexOf("/pages/") >= 0;
+  var SK_UP = SK_IN_PAGES ? "../" : "";
+  var SK_PG = SK_IN_PAGES ? "" : "pages/";
 
+  function pageHref(h) { return h === "index.html" ? SK_UP + h : SK_PG + h; }
   var PAGES = [
     { icon: "🏠", title: "Home", kind: "page", href: "index.html" },
     { icon: "📚", title: "Learn", kind: "page", href: "learn.html" },
@@ -13,16 +20,16 @@
     { icon: "✉️", title: "Contact", kind: "page", href: "contact.html" }
   ];
   var ACTIONS = [
-    { icon: "▶️", title: "Run code in compiler", kind: "action", run: function () { location.href = "compiler.html"; } },
+    { icon: "▶️", title: "Run code in compiler", kind: "action", run: function () { location.href = pageHref("compiler.html"); } },
     { icon: "📚", title: "Continue learning", kind: "action", run: function () {
         var L = window.SkillzifyLearn;
-        if (L && L.nextLesson) { var n = L.nextLesson(); location.href = "learn.html" + (n ? "#lesson-" + n.id : ""); }
-        else location.href = "learn.html";
+        if (L && L.nextLesson) { var n = L.nextLesson(); location.href = pageHref("learn.html") + (n ? "#lesson-" + n.id : ""); }
+        else location.href = pageHref("learn.html");
       } },
     { icon: "🌙", title: "Toggle dark / light theme", kind: "action", run: function () {
         var b = document.querySelector("[data-theme-toggle]"); if (b) b.click();
       } },
-    { icon: "📖", title: "Browse Python reference", kind: "action", run: function () { location.href = "reference.html"; } }
+    { icon: "📖", title: "Browse Python reference", kind: "action", run: function () { location.href = pageHref("reference.html"); } }
   ];
 
   function allItems() {
@@ -32,13 +39,13 @@
          to the core catalog or the palette shows no lessons (P2-11). */
       var L = window.SkillzifyLearn || window.SkillzifyLearnCore;
       if (L && L.LESSONS) L.LESSONS.forEach(function (l) {
-        items.push({ icon: "📚", title: l.title, kind: "lesson", sub: l.track, run: function () { location.href = "learn.html#lesson-" + l.id; } });
+        items.push({ icon: "📚", title: l.title, kind: "lesson", sub: l.track, run: function () { location.href = pageHref("learn.html") + "#lesson-" + l.id; } });
       });
     } catch (e) {}
     try {
       var A = window.SkillzifyActivity;
       if (A) A.snippets().forEach(function (s) {
-        items.push({ icon: "📝", title: s.title, kind: "snippet", run: function () { location.href = "compiler.html#snippet-" + s.id; } });
+        items.push({ icon: "📝", title: s.title, kind: "snippet", run: function () { location.href = pageHref("compiler.html") + "#snippet-" + s.id; } });
       });
     } catch (e) {}
     return items;
@@ -90,7 +97,7 @@
       var d = document.createElement("div");
       d.className = "palette-item" + (i === 0 ? " active" : "");
       d.innerHTML = '<span class="p-ico">' + it.icon + '</span><span>' + escapeHtml(it.title) + '</span><span class="p-kind">' + it.kind + '</span>';
-      d.addEventListener("click", function () { close(); if (it.href) location.href = it.href; else if (it.run) it.run(); });
+      d.addEventListener("click", function () { close(); if (it.href) location.href = pageHref(it.href); else if (it.run) it.run(); });
       list.appendChild(d);
     });
   }

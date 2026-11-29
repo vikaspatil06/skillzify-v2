@@ -13,6 +13,12 @@
    ============================================================ */
 (function () {
   "use strict";
+  /* Restructure (29 Nov 2026): content pages live in pages/, index
+     at the root. SK_UP climbs to the root (index.html, assets/);
+     SK_PG reaches the moved pages. Each is "" at its own level. */
+  var SK_IN_PAGES = location.pathname.indexOf("/pages/") >= 0;
+  var SK_UP = SK_IN_PAGES ? "../" : "";
+  var SK_PG = SK_IN_PAGES ? "" : "pages/";
 
   var WS_KEY = "skillzify_ws";
   var RUNS_KEY = "skillzify_runs";
@@ -1005,7 +1011,7 @@
     workerBooting = true;
     if (!quiet) printLine("⏳ Loading Python 3.11 runtime…", "dim");
     var w = null;
-    try { w = new Worker("assets/js/py-worker.js?v=1"); } catch (e) { w = null; }
+    try { w = new Worker(SK_UP + "assets/js/py-worker.js?v=1"); } catch (e) { w = null; }
     if (!w) { workerBooting = false; loadMainThreadRuntime(); return; }
     pyWorker = w;
     w.onmessage = onWorkerMessage;
@@ -3391,7 +3397,7 @@
     /* warm the AI backend + load runtime (via the shared client) */
     try {
       if (window.SkillzifyAI && window.SkillzifyAI.warmup) window.SkillzifyAI.warmup();
-      else fetch("api/health", { method: "GET", cache: "no-store" }).catch(function () {});
+      else fetch(SK_UP + "api/health", { method: "GET", cache: "no-store" }).catch(function () {});
     } catch (e) {}
     setRunUI(false); // P1-9: Run + Check start disabled until Pyodide is ready
     loadPyodideRuntime();

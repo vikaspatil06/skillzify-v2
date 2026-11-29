@@ -17,8 +17,14 @@
  * the next user action retries. */
 (function () {
   "use strict";
+  /* Restructure (29 Nov 2026): content pages live in pages/, index
+     at the root. SK_UP climbs to the root (index.html, assets/);
+     SK_PG reaches the moved pages. Each is "" at its own level. */
+  var SK_IN_PAGES = location.pathname.indexOf("/pages/") >= 0;
+  var SK_UP = SK_IN_PAGES ? "../" : "";
+  var SK_PG = SK_IN_PAGES ? "" : "pages/";
   if (window.SkillzifyAI) return; // real ai.js already present; do nothing
-  var AI_SRC = "assets/js/ai.js?v=23";
+  var AI_SRC = SK_UP + "assets/js/ai.js?v=24";
   var real = null, state = "idle", queue = [], pendingPills = [];
   function flush(err) {
     var q = queue; queue = [];
