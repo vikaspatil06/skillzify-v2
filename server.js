@@ -243,6 +243,8 @@ app.use(express.json({ limit: "200kb" }));
    standard preflight headers are enough. Preflight OPTIONS is answered
    here, before the rate limiter, so it never burns budget. */
 var CORS_ORIGINS = [
+  "https://skillzify.me",
+  "https://www.skillzify.me",
   "https://vikaspatil06.github.io",
   "https://skillzify-v2.onrender.com",
   "https://skillzify-v2-staging.onrender.com"

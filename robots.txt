@@ -2,10 +2,10 @@
 # Public learning content is crawlable; account and admin surfaces are not.
 User-agent: *
 Allow: /
-Disallow: /skillzify-v2/pages/admin.html
-Disallow: /skillzify-v2/pages/auth.html
-Disallow: /skillzify-v2/pages/reset-password.html
-Disallow: /skillzify-v2/pages/dashboard.html
-Disallow: /skillzify-v2/pages/profile.html
+Disallow: /pages/admin.html
+Disallow: /pages/auth.html
+Disallow: /pages/reset-password.html
+Disallow: /pages/dashboard.html
+Disallow: /pages/profile.html
 
-Sitemap: https://vikaspatil06.github.io/skillzify-v2/sitemap.xml
+Sitemap: https://skillzify.me/sitemap.xml
