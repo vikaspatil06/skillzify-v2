@@ -120,13 +120,13 @@ fun AdminScreen(vm: AppViewModel, nav: NavController) {
                 Column(Modifier.padding(18.dp)) {
                     Text("🛠️ Admin backend not live here yet", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "This server doesn't have the admin endpoint yet — it arrives with the backend deploy that carries token verification. Try the staging site, or deploy the latest backend here.",
+                        "This server doesn't have the admin endpoint yet — it arrives with the backend deploy that carries token verification. Try again later, or check the backend deploy.",
                         color = TextMuted, fontSize = 14.sp, lineHeight = 20.sp,
                         modifier = Modifier.padding(top = 6.dp)
                     )
                     Spacer(Modifier.height(10.dp))
-                    GradientButton("Open staging admin", Modifier.fillMaxWidth()) {
-                        uri.openUri("https://skillzify-v2-staging.onrender.com/admin.html")
+                    GradientButton("Open admin panel", Modifier.fillMaxWidth()) {
+                        uri.openUri("https://skillzify-v2.onrender.com/pages/admin.html")
                     }
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = { nav.navigate("dashboard") }, modifier = Modifier.fillMaxWidth()) {

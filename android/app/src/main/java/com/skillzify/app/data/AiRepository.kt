@@ -38,18 +38,16 @@ import java.net.URLEncoder
  *   reworded. Callers fall back to the local heuristic Explainer only
  *   for non-cap failures, mirroring the web.
  *
- * Production currently runs the OLD server (Vikas's call): /api/explain
- * there predates token verification and the pool, /api/usage returns
- * the basic shape, and /api/admin/overview does not exist (404). Every
- * call here degrades gracefully against it.
+ * Production runs the current server (unfrozen 30 Nov 2026):
+ * /api/explain with token verification and the pool, /api/usage,
+ * /api/admin/overview. Every call here degrades gracefully against it.
  */
 object AiRepository {
-    // App 2.0.1 (20 Nov 2026, Vikas's call): staging is the live AI
-    // backend — production's frozen build has a dead provider chain
-    // (verified 502 "AI provider error (HTTP 503)" warm and cold).
-    // Flip back to skillzify-v2.onrender.com at the 1 Jan 2027 launch,
-    // when production unfreezes onto the current server code.
-    private const val BASE = "https://skillzify-v2-staging.onrender.com"
+    // App 2.0.3 (30 Nov 2026, Vikas's call): production is the live AI
+    // backend again — unfrozen onto the current server code (48fccae)
+    // with working AI. (2.0.1–2.0.2 pointed at staging while
+    // production's frozen build had a dead provider chain.)
+    private const val BASE = "https://skillzify-v2.onrender.com"
     private const val TIMEOUT_FIRST_MS = 60000
     private const val TIMEOUT_RETRY_MS = 10000
     private const val TIMEOUT_USAGE_MS = 30000
