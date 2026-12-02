@@ -463,7 +463,12 @@
          IDE shell to the viewport so the browser can't pan it under
          the navbar, and pin the navbar itself like other pages.
          Desktop keeps the original in-flow shell untouched. */
-      body.ide-page { position: fixed; inset: 0; padding-top: var(--nav-h); }
+      body.ide-page { position: fixed; inset: 0; padding-top: var(--nav-h);
+        /* svh, not dvh: on Android Chrome 100dvh can report taller
+           than the visible area, which pushed the status bar off
+           the bottom of the screen (2 Dec 2026). svh is the height
+           with browser chrome shown — always fully visible. */
+        height: 100svh; }
       body.ide-page #site-nav { position: fixed; top: 0; left: 0; right: 0; z-index: 100; }
       /* Activity-bar hover tooltips stick on touch and cover the
          sidebar — hide them on small screens. */
@@ -492,7 +497,7 @@
          left a tall mostly-empty editor on phones. Give the terminal a
          viewport share instead (the ⛶ 60% toggle's inline height still
          wins), keep panel tabs on one line, and tighten the console. */
-      .panel { height: 36dvh; min-height: 210px; }
+      .panel { height: 32svh; min-height: 190px; }
       .panel-tabs { overflow-x: auto; }
       .panel-tabs button.ptab { white-space: nowrap; padding: 8px 7px; }
       #console { font-size: 12.5px; padding: 10px 12px; }
