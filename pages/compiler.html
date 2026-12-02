@@ -64,13 +64,6 @@
     body.ide-page { overflow: hidden; height: 100vh; height: 100dvh;
       display: flex; flex-direction: column; }
     body.ide-page main { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    /* Navbar pinned exactly like other pages (Vikas, 2 Dec 2026):
-       style.css makes #site-nav sticky, but inside this locked flex
-       shell sticky has no scroll box to stick in and the bar could
-       shift with the mobile browser chrome. Fixed + main offset by
-       the same --nav-h keeps it locked at the top at every width. */
-    body.ide-page #site-nav { position: fixed; top: 0; left: 0; right: 0; z-index: 100; }
-    body.ide-page main { margin-top: var(--nav-h); }
     body.ide-page footer { display: none; }
 
     .ide { display: flex; flex: 1; min-height: 0; background: var(--ide-bg); color: var(--ide-text);
@@ -465,18 +458,34 @@
     #sidebar-backdrop { display: none; }
 
     @media (max-width: 860px) {
+      /* Mobile shell lock (Vikas, 2 Dec 2026 — "fit the full window
+         proper all in the fixed window", mobile only): pin the whole
+         IDE shell to the viewport so the browser can't pan it under
+         the navbar, and pin the navbar itself like other pages.
+         Desktop keeps the original in-flow shell untouched. */
+      body.ide-page { position: fixed; inset: 0; padding-top: var(--nav-h); }
+      body.ide-page #site-nav { position: fixed; top: 0; left: 0; right: 0; z-index: 100; }
+      /* Activity-bar hover tooltips stick on touch and cover the
+         sidebar — hide them on small screens. */
+      .activity-bar button .tip { display: none; }
       .sidebar { position: absolute; z-index: 40; height: 100%; box-shadow: 8px 0 24px rgba(0,0,0,.5);
-        transform: translateX(-100%); transition: transform .2s; }
+        transform: translateX(-100%); transition: transform .2s;
+        /* cap the persisted desktop width on phones; top strip keeps
+           the ✕ close button clear of view headers (Clear etc.) */
+        max-width: 84vw; padding-top: 42px; }
       .sidebar.open { transform: none; }
       /* touch has no hover: keep section + row actions visible */
       .sec-act { opacity: 1; }
       .frow-acts, .srow-acts { display: inline-flex; }
       .activity-bar { width: 42px; } .activity-bar button { width: 42px; }
       .welcome-keys { grid-template-columns: 1fr; }
-      /* status bar (P2-29): hide low-value items, scroll the rest */
-      .status-bar { gap: 8px; padding: 0 8px; overflow-x: auto; }
+      /* status bar (P2-29): hide low-value items, scroll the rest;
+         extra bottom padding keeps it clear of the gesture area */
+      .status-bar { gap: 8px; padding: 0 8px; overflow-x: auto;
+        height: calc(24px + env(safe-area-inset-bottom, 0px));
+        padding-bottom: env(safe-area-inset-bottom, 0px); }
       .status-bar .st-hide-sm { display: none; }
-      .sidebar-close { display: block; position: absolute; top: 8px; right: 8px; z-index: 50; background: none; border: 0; color: var(--ide-muted); font-size: 16px; cursor: pointer; padding: 6px 10px; border-radius: 4px; }
+      .sidebar-close { display: block; position: absolute; top: 8px; right: 8px; z-index: 50; background: var(--ide-hover); border: 0; color: var(--ide-muted); font-size: 16px; cursor: pointer; padding: 6px 10px; border-radius: 6px; }
       .sidebar-close:hover { color: #fff; background: var(--ide-hover); }
       #sidebar-backdrop.on { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 30; }
       /* Mobile editor/terminal split (2 Dec 2026): the fixed 240px panel
@@ -487,6 +496,7 @@
       .panel-tabs { overflow-x: auto; }
       .panel-tabs button.ptab { white-space: nowrap; padding: 8px 7px; }
       #console { font-size: 12.5px; padding: 10px 12px; }
+      .chip { max-width: 100%; }
       .tab-actions button { padding: 6px 6px; }
       .tab-actions button.run { padding: 6px 12px; }
       .breadcrumbs { padding: 4px 10px; }
