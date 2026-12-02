@@ -20,6 +20,20 @@
   var SK_UP = SK_IN_PAGES ? "../" : "";
   var SK_PG = SK_IN_PAGES ? "" : "pages/";
 
+  /* Mobile shell fit (2 Dec 2026): size the fixed IDE shell from the
+     VISUAL viewport in px. CSS viewport units (dvh/svh) misreported
+     the visible height on Android Chrome, pushing the status bar
+     off-screen; visualViewport.height is the real visible height,
+     and it also tracks the on-screen keyboard. Mobile only. */
+  if (window.innerWidth <= 860 && window.visualViewport) {
+    var fitShell = function () {
+      document.body.style.height = Math.round(window.visualViewport.height) + "px";
+    };
+    window.visualViewport.addEventListener("resize", fitShell);
+    window.addEventListener("orientationchange", function () { setTimeout(fitShell, 60); });
+    fitShell();
+  }
+
   var WS_KEY = "skillzify_ws";
   var RUNS_KEY = "skillzify_runs";
   var HIST_KEY = "skillzify_code_history";
