@@ -64,6 +64,13 @@
     body.ide-page { overflow: hidden; height: 100vh; height: 100dvh;
       display: flex; flex-direction: column; }
     body.ide-page main { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    /* Navbar pinned exactly like other pages (Vikas, 2 Dec 2026):
+       style.css makes #site-nav sticky, but inside this locked flex
+       shell sticky has no scroll box to stick in and the bar could
+       shift with the mobile browser chrome. Fixed + main offset by
+       the same --nav-h keeps it locked at the top at every width. */
+    body.ide-page #site-nav { position: fixed; top: 0; left: 0; right: 0; z-index: 100; }
+    body.ide-page main { margin-top: var(--nav-h); }
     body.ide-page footer { display: none; }
 
     .ide { display: flex; flex: 1; min-height: 0; background: var(--ide-bg); color: var(--ide-text);
@@ -472,6 +479,17 @@
       .sidebar-close { display: block; position: absolute; top: 8px; right: 8px; z-index: 50; background: none; border: 0; color: var(--ide-muted); font-size: 16px; cursor: pointer; padding: 6px 10px; border-radius: 4px; }
       .sidebar-close:hover { color: #fff; background: var(--ide-hover); }
       #sidebar-backdrop.on { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 30; }
+      /* Mobile editor/terminal split (2 Dec 2026): the fixed 240px panel
+         left a tall mostly-empty editor on phones. Give the terminal a
+         viewport share instead (the ⛶ 60% toggle's inline height still
+         wins), keep panel tabs on one line, and tighten the console. */
+      .panel { height: 36dvh; min-height: 210px; }
+      .panel-tabs { overflow-x: auto; }
+      .panel-tabs button.ptab { white-space: nowrap; padding: 8px 7px; }
+      #console { font-size: 12.5px; padding: 10px 12px; }
+      .tab-actions button { padding: 6px 6px; }
+      .tab-actions button.run { padding: 6px 12px; }
+      .breadcrumbs { padding: 4px 10px; }
     }
   </style>
 <script src="../assets/js/error-reporter.js?v=1"></script>
@@ -730,7 +748,7 @@
 <script src="https://www.gstatic.com/firebasejs/11.3.1/firebase-auth-compat.js"></script>
 <script src="../assets/js/auth.js?v=10"></script>
 <script src="../assets/js/sync.js?v=23"></script>
-<script src="../assets/js/lazy.js?v=2"></script>
+<script src="../assets/js/lazy.js?v=3"></script>
 <script>
   /* Monaco (the VS Code editor engine), pinned 0.45.0 on jsDelivr.
      SKZ_MONACO_VS is the single place the base lives — compiler.js
@@ -748,6 +766,6 @@
   var require = { paths: { vs: window.SKZ_MONACO_VS } };
 </script>
 <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs/loader.js"></script>
-<script src="../assets/js/compiler.js?v=31"></script>
+<script src="../assets/js/compiler.js?v=32"></script>
 </body>
 </html>

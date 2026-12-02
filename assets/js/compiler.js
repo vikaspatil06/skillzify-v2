@@ -586,17 +586,24 @@
       if (!models[key]) models[key] = monaco.editor.createModel(value == null ? "" : String(value), "python");
       return models[key];
     }
+    var IS_SMALL = window.innerWidth <= 860; // matches the CSS mobile breakpoint
     var ed = monaco.editor.create(mount, {
       model: modelFor(curName, initialValue),
       theme: MONACO_THEME_MAP[theme] || "skz-midnight",
       fontFamily: "'JetBrains Mono', monospace",
       fontSize: curFont(),
-      minimap: { enabled: minimapOn() },
+      /* Mobile defaults (2 Dec 2026): on small screens the minimap
+         wastes width, unwrapped lines force constant sideways
+         scrolling, sticky scroll eats editor height, and the default
+         5-char line-number gutter is wide. Settings toggles still
+         override via updateOptions. */
+      minimap: { enabled: IS_SMALL ? false : minimapOn() },
       automaticLayout: true,
       bracketPairColorization: { enabled: true },
       guides: { bracketPairs: true, indentation: true },
-      stickyScroll: { enabled: true },
-      wordWrap: "off",
+      stickyScroll: { enabled: !IS_SMALL },
+      wordWrap: IS_SMALL ? "on" : "off",
+      lineNumbersMinChars: IS_SMALL ? 3 : 5,
       tabSize: curTabSize(),
       insertSpaces: true,
       scrollBeyondLastLine: false,
@@ -607,7 +614,7 @@
     });
     monacoEd = ed;
     registerAiActions(ed);
-    var opts = { theme: theme, lineWrapping: false };
+    var opts = { theme: theme, lineWrapping: IS_SMALL };
     var handlers = {};
     function fire(ev) { (handlers[ev] || []).forEach(function (fn) { try { fn(); } catch (e) {} }); }
     ed.onDidChangeModelContent(function () { fire("change"); });

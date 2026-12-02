@@ -7,6 +7,8 @@
  * real ai.js?v=23 and queues the call until it arrives. attachStatus
  * is the one exception: it registers the nav pill and paints its idle
  * state without loading anything, so a passive page view stays light.
+ * (2 Dec 2026: the stub now also pings /api/health itself so the dot
+ * shows the real state for signed-out visitors too — see probeHealth.)
  * Callback conventions match ai.js exactly: ask cb(err, res),
  * usage cb(err, data), warmup cb(bool). Synchronous helpers
  * (buildContext / capLink / explainErrorHTML) return the real value
@@ -48,6 +50,63 @@
       (document.head || document.documentElement).appendChild(s);
     } catch (e) { state = "idle"; flush(new Error("ai-load")); }
   }
+  /* Lightweight health probe (2 Dec 2026, Vikas's call): the nav dot
+     used to sit grey ("AI idle") for signed-out visitors until an AI
+     feature loaded the real ai.js — which read as "offline". The stub
+     now pings /api/health itself (one tiny GET, no 38 KB download)
+     and paints the same states ai.js paints: waking (amber, pulsing)
+     -> ok (green, only when the body says ai:true — same P2-55 rule)
+     or offline (grey). Once the real ai.js loads it re-attaches the
+     pills and owns the dot; the probe then stops painting. */
+  var API_BASE = "https://skillzify-v2.onrender.com";
+  var BASE = (function () {
+    try { return /\.onrender\.com$/.test(window.location.hostname) ? "" : API_BASE; }
+    catch (e) { return API_BASE; }
+  })();
+  var probeState = "idle", probed = false;
+  function paintPills(s) {
+    var map = {
+      idle: ["#6b7280", "AI idle", false],
+      waking: ["#f59e0b", "Waking up the AI…", true],
+      ok: ["#22c55e", "AI ready", false],
+      offline: ["#6b7280", "AI offline", false]
+    };
+    var m = map[s] || map.idle;
+    for (var i = 0; i < pendingPills.length; i++) {
+      var el = pendingPills[i];
+      try {
+        el.textContent = "";
+        el.style.backgroundColor = m[0];
+        el.title = "\uD83E\uDD16 " + m[1];
+        el.setAttribute("aria-label", "AI status: " + m[1]);
+        if (el.classList) el.classList.toggle("pulse", !!m[2]);
+      } catch (e) {}
+    }
+  }
+  function probeHealth() {
+    if (probed || real) return;
+    probed = true;
+    probeState = "waking"; paintPills(probeState);
+    var ctrl = null, timer = null;
+    try {
+      ctrl = new AbortController();
+      timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 45000); // cold start is 30-60s, same as ai.js warmup
+    } catch (e) {}
+    var opts = {};
+    if (ctrl) opts.signal = ctrl.signal;
+    fetch(BASE + "/api/health", opts).then(function (r) {
+      if (timer) clearTimeout(timer);
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (real) return; // real ai.js owns the dot now
+        probeState = (r.ok && d && d.ai === true) ? "ok" : "offline";
+        paintPills(probeState);
+      });
+    }).catch(function () {
+      if (timer) clearTimeout(timer);
+      if (real) return;
+      probeState = "offline"; paintPills(probeState);
+    });
+  }
   var stub = {
     ask: function (opts, cb) {
       if (real) { real.ask(opts, cb); return; }
@@ -72,24 +131,18 @@
     },
     attachStatus: function (el) {
       if (real) { real.attachStatus(el); return; }
-      /* The nav pill must not force a 38 KB download just to show a
-         grey dot: register the element, paint the idle state exactly
-         as ai.js paints it, and hand the element to the real
-         attachStatus when ai.js arrives for an actual AI feature.
-         (One mirrored constant: idle = #6b7280 / "AI idle".) */
+      /* Register the pill, paint the current probe state, and kick the
+         one-time health probe — still no 38 KB ai.js download. When
+         ai.js arrives for an actual AI feature, ensure() hands the
+         element to the real attachStatus, which owns it from then on. */
       if (!el) return;
       pendingPills.push(el);
-      try {
-        el.textContent = "";
-        el.style.backgroundColor = "#6b7280";
-        el.title = "\uD83E\uDD16 AI idle";
-        el.setAttribute("aria-label", "AI status: AI idle");
-        if (el.classList) el.classList.toggle("pulse", false);
-      } catch (e) {}
+      paintPills(probeState);
+      probeHealth();
     },
     getStatus: function () {
       if (real) return real.getStatus();
-      return "idle";
+      return probeState;
     },
     explainError: function (err) {
       if (real) return real.explainError(err);
