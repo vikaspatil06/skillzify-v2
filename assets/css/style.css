@@ -688,6 +688,10 @@ details.settings summary { cursor: pointer; font-weight: 700; font-size: 0.88rem
 @media (max-width: 1200px) {
   /* --- nav collapses to hamburger here: 9 links overflow the bar below this width --- */
   .nav-inner { gap: 8px; }
+  /* Keep the bar two-sided when the links collapse: the hidden
+     .nav-links used to carry margin-left:auto, so without this the
+     actions clustered right after the brand (one-sided look). */
+  .nav-actions { margin-left: auto; }
   .brand { font-size: 1rem; }
   .brand img { height: 28px; }
   .nav-links {
@@ -715,6 +719,32 @@ details.settings summary { cursor: pointer; font-weight: 700; font-size: 0.88rem
      display:none here, so mobile users could neither sign in nor
      sign out. Keep it in the bar when the nav collapses; the greeting
      name is hidden at ≤720px (see below) so the Logout button fits. */
+}
+
+/* ---------- Mobile navbar polish (2 Dec 2026) ----------
+   On phones the bar read as one-sided and stuffed: 48px buttons
+   filled a 52px bar edge to edge. Fix: taller bar, one consistent
+   40px control size across Login + icon buttons, even side
+   padding, and the palette picker dropped on small phones (the
+   theme toggle stays). Page-body 48px touch targets are untouched
+   — these rules are scoped to .nav only. */
+@media (max-width: 720px) {
+  :root { --nav-h: 58px; }
+  .nav-inner { width: 100%; padding: 0 14px; gap: 10px; }
+  .brand { font-size: 1.05rem; gap: 7px; }
+  .brand img { height: 30px; }
+  .nav-actions { gap: 7px; }
+  .nav .icon-btn { width: 40px; height: 40px; border-radius: 10px; font-size: 0.95rem; }
+  .nav #account-link .btn {
+    min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 0.88rem;
+    display: inline-flex; align-items: center;
+  }
+  /* Ring so the 8px AI dot reads as a status light, not a stray speck */
+  .ai-status-pill { box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 14%, transparent); }
+}
+@media (max-width: 480px) {
+  .nav .theme-picker-wrap { display: none; }
+  .brand { font-size: 1rem; }
 }
 @media (max-width: 960px) {
   .hero-grid { grid-template-columns: 1fr; }
@@ -1023,7 +1053,17 @@ button, a, .quiz-opt, .quiz-opt *, .node, .auth-tabs button {
 @media (max-width: 720px) {
   /* --- page rhythm --- */
   .page-hero { padding: 22px 0 2px; }
-  .footer-grid { grid-template-columns: 1fr; gap: 18px; padding: 24px 0 14px; }
+  /* Mobile footer (2 Dec 2026): divided two-column layout instead of
+     one long stack — brand full-width on top, Learn+Build in the left
+     column, Platform+Company in the right (Vikas: "put 3 on 2").
+     Halves the footer height on phones; laptop grid untouched. */
+  .footer-grid { grid-template-columns: 1fr 1fr; gap: 20px 16px; padding: 22px 0 12px; }
+  .footer-brand { grid-column: 1 / -1; grid-row: 1; }
+  .footer-grid > div:nth-child(2) { grid-column: 1; grid-row: 2; } /* Learn */
+  .footer-grid > div:nth-child(3) { grid-column: 1; grid-row: 3; } /* Build */
+  .footer-grid > div:nth-child(4) { grid-column: 2; grid-row: 2; } /* Platform */
+  .footer-grid > div:nth-child(5) { grid-column: 2; grid-row: 3; } /* Company */
+  .footer-grid a { padding: 3px 0; } /* easier tap targets in the compact columns */
   .panel { padding: 12px; }
   .lesson { padding: 14px 12px; }
   .dash-card { padding: 14px; }
