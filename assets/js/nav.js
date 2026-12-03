@@ -41,6 +41,7 @@
   ];
 
   function pageHref(h) { return h === "index.html" ? SK_UP + h : SK_PG + h; }
+  function upHref(n) { return SK_UP + n; }
 
   function esc(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
@@ -84,7 +85,7 @@
 
     mount.innerHTML =
       '<nav class="nav"><div class="nav-inner">' +
-      '<a class="brand" href="' + SK_UP + 'index.html"><img data-logo data-logo-sm src="' + SK_UP + 'assets/logo-light-small.png" alt="Skillzify logo" width="96" height="96"><span>Skillzify</span></a>' +
+      '<a class="brand" href="' + upHref('index.html') + '"><img data-logo data-logo-sm src="' + upHref('assets/logo-light-small.png') + '" alt="Skillzify logo" width="96" height="96"><span>Skillzify</span></a>' +
       '<div class="nav-links" id="nav-links">' + linksHtml + "</div>" +
       '<div class="nav-actions">' +
       '<span id="ai-status-pill" class="ai-status-pill" role="status" aria-live="polite"></span>' +

@@ -322,6 +322,16 @@
   }
 
   /* ================= Locked / not-found views ================= */
+  /* SEO (3 Dec 2026): each lesson URL is its own canonical, so search
+     engines treat lesson.html?id=... as distinct pages instead of
+     consolidating every lesson onto the bare shell URL. */
+  function setLessonCanonical(id) {
+    try {
+      var c = document.querySelector('link[rel="canonical"]');
+      if (c && id) c.setAttribute("href", "https://skillzify.me/pages/lesson.html?id=" + encodeURIComponent(id));
+    } catch (e) {}
+  }
+
   function renderNotFound() {
     document.title = "Lesson not found — Skillzify";
     mount.innerHTML = '<div class="lesson-locked"><div class="big">\u{1F50D}</div>' +
@@ -332,6 +342,7 @@
 
   function renderLocked(lesson) {
     document.title = "\u{1F512} " + lesson.title + " — Skillzify";
+    setLessonCanonical(lesson.id);
     var track = (SECTIONS.filter(function (t) { return t.id === lesson.section; })[0]) || { icon: "\u{1F4DA}", name: "Python" };
     var inPaths = [];
     try {
@@ -395,6 +406,7 @@
     var pathOnly = !isDone(lesson.id) && isPathOnlyUnlocked(gi);
     var prev = prevUnlocked(gi), next = nextUnlocked(gi);
     document.title = lesson.title + " — Skillzify";
+    setLessonCanonical(lesson.id);
 
     mount.innerHTML =
       '<nav class="lesson-crumb"><a href="learn.html">Learn</a><span>\u203A</span><span>' + esc(track.name) +

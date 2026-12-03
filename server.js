@@ -218,6 +218,17 @@ const app = express();
 // observed chain turns out longer or shorter than two hops.
 // Direct connections without the header still fall back to the socket.
 app.set("trust proxy", 2);
+// Canonical host (3 Dec 2026): Render's default hostname serves this
+// same app, so search engines see two duplicate sites. Page traffic
+// on the default host 301s to skillzify.me; /api/ stays reachable
+// because the Android app calls the API on the default host.
+app.use(function (req, res, next) {
+  var host = String((req.headers && req.headers.host) || "").toLowerCase();
+  if (host === "skillzify-v2.onrender.com" && req.path.indexOf("/api/") !== 0) {
+    return res.redirect(301, "https://skillzify.me" + req.originalUrl);
+  }
+  next();
+});
 // Cap + rate-limit identity (14 Nov 2026): req.ip STILL resolved to
 // rotating Cloudflare edge IPs in production — the admin overview
 // showed a dozen one-call "anon" buckets (172.68.x / 104.22.x edge
