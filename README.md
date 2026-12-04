@@ -2,7 +2,9 @@
 
 An advanced, browser-first Python learning platform for students — a modern multi-page static site with an optional Node backend for AI features. No build step required.
 
-**Live:** https://skillzify-v2.onrender.com · https://vikaspatil06.github.io/skillzify-v2/
+**Live:** [skillzify.me](https://skillzify.me) — learn Python free in your browser
+
+**Official launch: 1 January 2027.** Production already serves [skillzify.me](https://skillzify.me) (since 30 Nov 2026); new work is verified on the staging service (`skillzify-v2-staging`) first.
 
 ## ✨ Features
 
