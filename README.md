@@ -209,5 +209,9 @@ skillzify-v2/
 - The developer's **Gemini API key** lives only in the `GEMINI_API_KEY` environment variable (Render dashboard / `.env`, gitignored) — never in the repo.
 - The AI explainer's visitor key field is user-supplied and stored only in the browser.
 
+## 📄 License
+
+Skillzify is **proprietary software** — © 2026 Vikas Patil, all rights reserved. The source is public for viewing and evaluation only. Any use, including commercial use, requires prior written permission and a commercial license agreement (payment / revenue share). See [LICENSE](LICENSE) for details. Licensing enquiries: patil.vikas6306@gmail.com
+
 ---
 © 2026 Skillzify · Learn. Build. Shine.
