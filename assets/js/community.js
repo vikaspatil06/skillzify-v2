@@ -564,6 +564,10 @@
         else {
           var xp = parseInt(localStorage.getItem("skillzify_xp") || "0", 10) || 0;
           localStorage.setItem("skillzify_xp", String(xp + total));
+          var xpLog = JSON.parse(localStorage.getItem("skillzify_xp_log") || "{}") || {};
+          if (typeof xpLog !== "object" || Array.isArray(xpLog)) xpLog = {};
+          xpLog[Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9)] = total;
+          localStorage.setItem("skillzify_xp_log", JSON.stringify(xpLog));
         }
       } catch (e) {}
       // Best-answer counter (feeds the Best Answer badge). Every grant

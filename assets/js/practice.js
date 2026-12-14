@@ -234,6 +234,12 @@
     try {
       var xp = parseInt(localStorage.getItem("skillzify_xp") || "0", 10) || 0;
       xp += n; localStorage.setItem("skillzify_xp", String(xp));
+      // XP award ledger (see learn-core.js): record the award so sync
+      // can union awards across devices instead of losing gains to MAX.
+      var log = JSON.parse(localStorage.getItem("skillzify_xp_log") || "{}") || {};
+      if (typeof log !== "object" || Array.isArray(log)) log = {};
+      log[Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9)] = n;
+      localStorage.setItem("skillzify_xp_log", JSON.stringify(log));
     } catch (e) {}
     if (A && A.log) A.log("xp", "+" + n + " XP — " + label);
     if (A && A.checkAchievements) { try { A.checkAchievements(); } catch (e) {} }

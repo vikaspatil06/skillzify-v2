@@ -11,7 +11,11 @@
    identical on web + Android:
 
    - lessons: UNION of keys
-   - xp: MAX(local, cloud)
+   - xp: award-ledger UNION (xpLog {awardId: amount} + xpBase for
+     pre-ledger/Android scalar XP; xp = xpBase + sum(xpLog), never
+     decreases — see mergeProgress). The Android app still merges
+     the xp scalar by MAX and ignores the ledger fields, which is
+     safe: the scalar we write is always the true total.
    - streak: later streakLast wins (ISO compare); tie -> larger
      streakCount. Both fields copied from the winner.
      Known limitation (not redesigned): two devices active on
@@ -128,8 +132,29 @@
         Object.keys(m).forEach(function (k) { if (m[k]) lessons[k] = true; });
       }
     });
-    // xp: MAX
-    var xp = Math.max(num(localDoc.xp), num(cloudDoc.xp));
+    // xp: award-ledger UNION (14 Dec 2026). Every award is recorded
+    // in xpLog ({awardId: amount}; once-ever bonuses use deterministic
+    // ids), so two devices earning in the same window both count —
+    // plain MAX lost one side's gains. xpBase holds XP earned before
+    // the ledger existed (or by a client that only writes the scalar,
+    // e.g. the Android app). Invariant after merge:
+    //   xp = xpBase + sum(xpLog), and xp never decreases:
+    // a scalar higher than base+log (legacy/Android gains) folds its
+    // excess into xpBase instead of being lost or double-counted.
+    var xpLog = {};
+    [localDoc.xpLog, cloudDoc.xpLog].forEach(function (m) {
+      if (m && typeof m === "object" && !Array.isArray(m)) {
+        Object.keys(m).forEach(function (k) {
+          var v = num(m[k]);
+          if (v > 0) xpLog[k] = Math.max(xpLog[k] || 0, v);
+        });
+      }
+    });
+    var xpLogSum = 0;
+    Object.keys(xpLog).forEach(function (k) { xpLogSum += xpLog[k]; });
+    var xpBase = Math.max(num(localDoc.xpBase), num(cloudDoc.xpBase));
+    var xp = Math.max(num(localDoc.xp), num(cloudDoc.xp), xpBase + xpLogSum);
+    xpBase = xp - xpLogSum;
     // runCount: MAX, same as xp. Each origin counts only its own runs,
     // so the true total is at least the larger count. (SUM would
     // double-count after the first sync writes the merged value back.)
@@ -150,6 +175,8 @@
     return {
       lessons: lessons,
       xp: xp,
+      xpBase: xpBase,
+      xpLog: xpLog,
       runCount: runCount,
       streakCount: streakCount,
       streakLast: streakLast,
@@ -638,6 +665,8 @@
   var LS = {
     PROGRESS: "skillzify_progress",
     XP: "skillzify_xp",
+    XP_LOG: "skillzify_xp_log",
+    XP_BASE: "skillzify_xp_base",
     STREAK: "skillzify_streak",
     ATTEMPTS: "skillzify_exercise_attempts",
     PROFILE: "skillzify_profile",
@@ -730,6 +759,11 @@
     return {
       lessons: storeGet(LS.PROGRESS, {}) || {},
       xp: parseInt(lsGet(LS.XP) || "0", 10) || 0,
+      xpBase: parseInt(lsGet(LS.XP_BASE) || "0", 10) || 0,
+      xpLog: (function () {
+        var m = storeGet(LS.XP_LOG, {}) || {};
+        return (m && typeof m === "object" && !Array.isArray(m)) ? m : {};
+      })(),
       runCount: parseInt(lsGet(LS.RUN_COUNT) || "0", 10) || 0,
       streakCount: (storeGet(LS.STREAK, {}) || {}).count || 0,
       streakLast: normalizeDate((storeGet(LS.STREAK, {}) || {}).last),
@@ -740,6 +774,8 @@
   function writeLocalProgress(doc) {
     storeSet(LS.PROGRESS, (doc && doc.lessons) || {});
     lsSet(LS.XP, String((doc && doc.xp) || 0));
+    lsSet(LS.XP_BASE, String((doc && doc.xpBase) || 0));
+    storeSet(LS.XP_LOG, (doc && doc.xpLog) || {});
     lsSet(LS.RUN_COUNT, String((doc && doc.runCount) || 0));
     // write back normalized yyyy-MM-dd (both formats stay readable)
     storeSet(LS.STREAK, {
@@ -1364,7 +1400,7 @@
     // user on a shared device inherited them. Device-level keys (theme,
     // accent, collapsibles, concept-map theme/font) are NOT in the map
     // and survive, by design.
-    [LS.PROGRESS, LS.XP, LS.STREAK, LS.ATTEMPTS, LS.PROFILE, LS.PROFILE_TS, LS.PATHS, LS.CUSTOM_PATHS, LS.CUSTOM_PATHS_TS,
+    [LS.PROGRESS, LS.XP, LS.XP_LOG, LS.XP_BASE, LS.STREAK, LS.ATTEMPTS, LS.PROFILE, LS.PROFILE_TS, LS.PATHS, LS.CUSTOM_PATHS, LS.CUSTOM_PATHS_TS,
      LS.WORKSPACE, LS.WORKSPACE_TS, LS.REVIEWS, LS.REVIEWS_TS, LS.LAST_UID,
      LS.ACTIVITY_DAYS, LS.ACTIVITY_FEED, LS.ACHIEVEMENTS, LS.PINS, LS.STARS, LS.SNIPPETS, LS.RUN_COUNT, LS.STREAK_BONUS, LS.PLACEMENT,
      LS.REVIEWS_DONE, LS.PLANS_DONE, LS.BEST_ANSWERS, LS.SHOWCASE_STARRED, LS.FLOWCHARTS_DONE,

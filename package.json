@@ -5,9 +5,9 @@
     "firebase-admin": "^14.5.0",
     "@google-cloud/firestore": "^9.1.0"
   },
-  "description": "Skillzify v2 – advanced student learning website with AI compiler (developer-side AI backend)",
+  "description": "Skillzify v2 \u2013 advanced student learning website with AI compiler (developer-side AI backend)",
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "main": "server.js",
   "name": "skillzify-v2",

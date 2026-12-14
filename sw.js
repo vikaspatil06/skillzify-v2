@@ -16,7 +16,7 @@
    requires editing this file. Bump CACHE on any behaviour change. */
 "use strict";
 
-var CACHE = "skillzify-shell-v3";
+var CACHE = "skillzify-shell-v4";
 var SHELL = [
   "./",
   "./index.html",
@@ -39,6 +39,9 @@ function offlineResponse() {
 }
 
 function putInCache(req, res) {
+  /* Only successful responses enter the cache — a temporary 500
+     must not poison a versioned asset until the next cache bump. */
+  if (!res || !res.ok) return;
   var copy = res.clone();
   caches.open(CACHE).then(function (c) { c.put(req, copy); }).catch(function () {});
 }

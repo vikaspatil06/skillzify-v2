@@ -151,8 +151,29 @@
   function getProgress() { return window.Skillzify.storeGet(PROGRESS_KEY, {}); }
   function saveProgress(p) { window.Skillzify.storeSet(PROGRESS_KEY, p); }
   function getXP() { return Number(window.Skillzify.storeGet(XP_KEY, 0)) || 0; }
-  function addXP(n) {
-    var xp = getXP() + (Number(n) || 0);
+  /* XP award ledger (14 Dec 2026): every award is also recorded in
+     `skillzify_xp_log` ({awardId: amount}) so sync can UNION awards
+     from two devices instead of MAX-ing the total and losing
+     same-window gains. Once-ever bonuses pass a deterministic id
+     ("section:<id>", "path:<id>", "streak7") so earning the same
+     bonus on two devices still counts once. Returns false when a
+     deterministic award was already recorded (e.g. synced from
+     another device) — the caller must not bump the total again. */
+  function recordXPAward(n, fixedId) {
+    try {
+      var log = JSON.parse(localStorage.getItem("skillzify_xp_log") || "{}") || {};
+      if (typeof log !== "object" || Array.isArray(log)) log = {};
+      var id = fixedId || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9));
+      if (id in log) return false;
+      log[id] = n;
+      localStorage.setItem("skillzify_xp_log", JSON.stringify(log));
+      return true;
+    } catch (e) { return true; }
+  }
+  function addXP(n, fixedId) {
+    n = Number(n) || 0;
+    if (n > 0 && !recordXPAward(n, fixedId)) return getXP();
+    var xp = getXP() + n;
     window.Skillzify.storeSet(XP_KEY, xp);
     return xp;
   }
@@ -183,8 +204,10 @@
   function markBonusAwarded(key, id) {
     try { var m = window.Skillzify.storeGet(key, {}); if (!m || typeof m !== "object" || Array.isArray(m)) m = {}; m[id] = true; window.Skillzify.storeSet(key, m); } catch (e) {}
   }
-  function awardBonus(n, label) {
-    var xp = addXP(n);
+  function awardBonus(n, label, fixedId) {
+    var before = getXP();
+    var xp = addXP(n, fixedId);
+    if (xp === before) return xp; // already earned on another device
     try { if (window.Skillzify && typeof window.Skillzify.toast === "function") window.Skillzify.toast(label + " +" + n + " XP", "success"); } catch (e) {}
     return xp;
   }
@@ -196,7 +219,7 @@
       if (!lessons.every(function (l) { return progress[l.id]; })) return;
       if (bonusAwarded(SECTION_BONUS_KEY, sec.id)) return;
       markBonusAwarded(SECTION_BONUS_KEY, sec.id);
-      awardBonus(100, "🎓 " + sec.name + " section complete!");
+      awardBonus(100, "🎓 " + sec.name + " section complete!", "section:" + sec.id);
     });
   }
   // One enrolled path's steps, all done? Built-in steps are
@@ -235,7 +258,7 @@
       if (!pathStepsDone(p.steps, progress, atts)) return;
       if (bonusAwarded(PATH_BONUS_KEY, p.id)) return;
       markBonusAwarded(PATH_BONUS_KEY, p.id);
-      awardBonus(150, "🗺️ Path complete: " + p.title + "!");
+      awardBonus(150, "🗺️ Path complete: " + p.title + "!", "path:" + p.id);
     });
     // P1-03: custom ("Build my path") paths earn the same +150 bonus.
     // Definitions live in skillzify_custom_paths; only enrolled ones
@@ -251,7 +274,7 @@
         if (!pathStepsDone(cp.steps, progress, atts)) return;
         if (bonusAwarded(PATH_BONUS_KEY, cp.id)) return;
         markBonusAwarded(PATH_BONUS_KEY, cp.id);
-        awardBonus(150, "🗺️ Path complete: " + (cp.title || "Custom path") + "!");
+        awardBonus(150, "🗺️ Path complete: " + (cp.title || "Custom path") + "!", "path:" + cp.id);
       });
     } catch (e) {}
   }

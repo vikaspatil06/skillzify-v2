@@ -6,11 +6,11 @@ services:
     name: skillzify-v2
     runtime: node
     plan: free
-    buildCommand: npm install
+    buildCommand: npm ci
     startCommand: npm start
     envVars:
       - key: NODE_VERSION
-        value: 20
+        value: 22
       - key: GEMINI_MODEL
         value: gemini-3.8-flash
       - key: GEMINI_API_KEY

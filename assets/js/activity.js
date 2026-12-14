@@ -381,20 +381,30 @@
     var st = gatherState();
     var xp = st.xp, s = st.streak;
     // Streak-milestone XP: +50 the first time the streak reaches 7 days,
-    // +150 at 30 days. Flags make each fire exactly once per device
-    // (XP itself syncs by MAX, so a second device can't double-count
-    // the synced total). No A.log() here — this already runs inside log().
+    // +150 at 30 days. Flags make each fire exactly once per device;
+    // the deterministic ledger ids ("streak7"/"streak30", see
+    // learn-core.js) make the synced award count once across devices.
+    // No A.log() here — this already runs inside log().
     try {
       var bonus = get(STREAK_BONUS_KEY, {});
+      var xpLog = {};
+      try { xpLog = JSON.parse(localStorage.getItem("skillzify_xp_log") || "{}") || {}; } catch (e3) {}
+      if (typeof xpLog !== "object" || Array.isArray(xpLog)) xpLog = {};
       if (s.current >= 7 && !bonus.d7) {
         bonus.d7 = true; set(STREAK_BONUS_KEY, bonus);
-        xp += 50; try { localStorage.setItem("skillzify_xp", String(xp)); } catch (e2) {}
-        if (window.Skillzify && typeof window.Skillzify.toast === "function") window.Skillzify.toast("🔥 7-day streak! +50 XP", "success");
+        if (!("streak7" in xpLog)) {
+          xpLog.streak7 = 50;
+          xp += 50; try { localStorage.setItem("skillzify_xp", String(xp)); localStorage.setItem("skillzify_xp_log", JSON.stringify(xpLog)); } catch (e2) {}
+          if (window.Skillzify && typeof window.Skillzify.toast === "function") window.Skillzify.toast("🔥 7-day streak! +50 XP", "success");
+        }
       }
       if (s.current >= 30 && !bonus.d30) {
         bonus.d30 = true; set(STREAK_BONUS_KEY, bonus);
-        xp += 150; try { localStorage.setItem("skillzify_xp", String(xp)); } catch (e2) {}
-        if (window.Skillzify && typeof window.Skillzify.toast === "function") window.Skillzify.toast("🔥 30-day streak! +150 XP", "success");
+        if (!("streak30" in xpLog)) {
+          xpLog.streak30 = 150;
+          xp += 150; try { localStorage.setItem("skillzify_xp", String(xp)); localStorage.setItem("skillzify_xp_log", JSON.stringify(xpLog)); } catch (e2) {}
+          if (window.Skillzify && typeof window.Skillzify.toast === "function") window.Skillzify.toast("🔥 30-day streak! +150 XP", "success");
+        }
       }
     } catch (e) {}
     // P2-23: batch — one in-memory unlocked map for the whole

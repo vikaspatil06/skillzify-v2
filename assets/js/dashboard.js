@@ -813,7 +813,7 @@
       try {
         var LC = window.SkillzifyLearnCore;
         if (claimWon && LC && typeof LC.addXP === "function") {
-          LC.addXP(10);
+          LC.addXP(10, "dailyplan:" + localToday());
           plan.xpAwarded = true;
           savePlanFlag(plan);
           // Plans-done counter (feeds the Plan Keeper badge). The flag
