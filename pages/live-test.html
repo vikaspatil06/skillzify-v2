@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Internal protocol test page for the Skillzify Live Voice interview.">
+<title>Live Voice protocol test</title>
+</head>
+<body>
+<h1>Live Voice protocol test</h1>
+<pre id="out">starting…</pre>
+<script>
+(function () {
+  var out = document.getElementById("out");
+  var lines = [];
+  function log(s) { lines.push(s); out.textContent = lines.join("\n"); }
+  var QUESTIONS = [
+    "What is the difference between a list and a tuple in Python?",
+    "Explain how Python dictionaries work internally."
+  ];
+  var ANSWERS = [
+    "A list is mutable, so I can change its items after creating it, while a tuple is immutable. Lists use square brackets and tuples use parentheses. I use tuples for fixed data like coordinates, and lists when the collection needs to grow.",
+    "A dictionary is a hash table. Python hashes the key, uses the hash to find a slot in an internal array, and stores the value there, so lookup is average O of 1. Since Python 3.7 dictionaries preserve insertion order."
+  ];
+  var qi = 0, audioBytes = 0, botText = "", toolCalls = [], setupDone = false, ended = false;
+
+  function finish() {
+    log("=== RESULT ===");
+    log("setupComplete: " + setupDone);
+    log("audioBytes: " + audioBytes);
+    log("toolCalls: " + (toolCalls.join(", ") || "(none)"));
+    log("botTranscript: " + JSON.stringify(botText));
+    var ok = setupDone && audioBytes > 10000 && toolCalls.indexOf("next_question") !== -1;
+    log(ok ? "E2E PASS" : "E2E INCOMPLETE");
+    document.title = ok ? "E2E PASS" : "E2E INCOMPLETE";
+  }
+
+  fetch("/api/interview-live-token", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ round: {
+      label: "Technical Round", style: "Professional", role: "Python Developer",
+      experience: "Fresher", difficulty: "Intermediate", candidateName: "Vikas",
+      questions: QUESTIONS, minutes: 5, voice: "Kore"
+    } })
+  }).then(function (r) { return r.json(); }).then(function (mint) {
+    log("mint ok=" + mint.ok + " units=" + mint.poolUnits + " model=" + mint.model);
+    if (!mint.ok) { finish(); return; }
+    var ws = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=" + mint.token);
+    ws.binaryType = "arraybuffer";
+    var deadline = setTimeout(function () { log("deadline"); try { ws.close(); } catch (e) {} finish(); }, 90000);
+    ws.onopen = function () {
+      log("ws open, sending setup");
+      ws.send(JSON.stringify({ setup: { model: "models/" + mint.model } }));
+    };
+    ws.onmessage = function (ev) {
+      var handle = function (text) {
+        var msg; try { msg = JSON.parse(text); } catch (e) { return; }
+        if (msg.setupComplete) {
+          setupDone = true;
+          log("setupComplete");
+          ws.send(JSON.stringify({ realtimeInput: { text: "Hello, I am ready to begin the interview." } }));
+          return;
+        }
+        if (msg.toolCall && msg.toolCall.functionCalls) {
+          var responses = msg.toolCall.functionCalls.map(function (fc) {
+            toolCalls.push(fc.name);
+            log("toolCall: " + fc.name);
+            if (fc.name === "next_question") {
+              qi++;
+              if (qi >= QUESTIONS.length) return { id: fc.id, name: fc.name, response: { roundComplete: true, instruction: "That was the final question. Call end_round now, then say a brief, neutral closing line." } };
+              return { id: fc.id, name: fc.name, response: { nextQuestion: QUESTIONS[qi], questionNumber: qi + 1, totalQuestions: QUESTIONS.length } };
+            }
+            if (fc.name === "end_round") { ended = true; return { id: fc.id, name: fc.name, response: { ok: true } }; }
+            return { id: fc.id, name: fc.name, response: { ok: false } };
+          });
+          ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
+          return;
+        }
+        var sc = msg.serverContent;
+        if (!sc) { log("frame: " + Object.keys(msg).join(",")); return; }
+        if (sc.outputTranscription && sc.outputTranscription.text) botText += sc.outputTranscription.text;
+        if (sc.modelTurn && sc.modelTurn.parts) {
+          sc.modelTurn.parts.forEach(function (p) {
+            if (p.inlineData && p.inlineData.data) audioBytes += Math.floor(p.inlineData.data.length * 3 / 4);
+          });
+        }
+        if (sc.turnComplete) {
+          log("bot turn complete, audioBytes=" + audioBytes + ", transcript tail: " + JSON.stringify(botText.slice(-200)));
+          if (ended) { clearTimeout(deadline); try { ws.close(); } catch (e) {} finish(); return; }
+          log("sending answer Q" + (qi + 1));
+          ws.send(JSON.stringify({ realtimeInput: { text: ANSWERS[Math.min(qi, ANSWERS.length - 1)] } }));
+        }
+      };
+      if (typeof ev.data === "string") handle(ev.data);
+      else if (ev.data instanceof ArrayBuffer) handle(new TextDecoder().decode(ev.data));
+      else if (ev.data && ev.data.text) ev.data.text().then(handle);
+    };
+    ws.onerror = function () { log("ws error"); };
+    ws.onclose = function (ev) {
+      log("ws closed code=" + ev.code);
+      if (!ended) { clearTimeout(deadline); finish(); }
+    };
+  }).catch(function (e) { log("mint failed: " + e.message); finish(); });
+})();
+</script>
+</body>
+</html>

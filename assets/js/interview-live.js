@@ -201,7 +201,10 @@
       setState(isReconnect ? "reconnecting" : "connecting");
       setupDone = false;
       try {
-        ws = new WebSocket(WS_URL + "?access_token=" + encodeURIComponent(opts.token));
+        /* The token's "/" (auth_tokens/<id>) must pass literally —
+           an encoded slash is treated as a path component by the
+           gateway and the upgrade is rejected. */
+        ws = new WebSocket(WS_URL + "?access_token=" + opts.token);
       } catch (e) { fail(e); return; }
       ws.binaryType = "arraybuffer";
       setupTimer = setTimeout(function () {
