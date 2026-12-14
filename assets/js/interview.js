@@ -458,6 +458,22 @@
     if (!done) return;
     if (who === "bot") {
       LIVE.botBubble = -1;
+      /* Guard: after next_question, the model's next turn must be the
+         new question. If it asks a follow-up on the previous question
+         instead, attribute it (and the reply) to the previous item. */
+      if (LIVE.expectQ) {
+        var words = LIVE.expectQ.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(function (w) { return w.length >= 4; });
+        var low = text.toLowerCase();
+        var hits = words.filter(function (w) { return low.indexOf(w) !== -1; }).length;
+        if (!words.length || hits / words.length >= 0.25) {
+          LIVE.expectQ = null;
+        } else if (text.indexOf("?") !== -1 && LIVE.prevItem) {
+          LIVE.prevItem.fuQ = ((LIVE.prevItem.fuQ ? LIVE.prevItem.fuQ + " / " : "") + text.trim()).slice(0, 500);
+          LIVE.lateFu = true;
+          LIVE.botTurns++;
+          return;
+        }
+      }
       /* Bot turns after the question itself that contain a question
          are follow-ups — recorded for the scoring payload. */
       if (LIVE.botTurns > 0 && text.indexOf("?") !== -1) LIVE.fuQuestions.push(text.trim());
@@ -466,7 +482,12 @@
       LIVE.meBubble = -1;
       var seg = text.trim();
       if (seg) {
-        if (LIVE.fuQuestions.length) LIVE.fuAnswerParts.push(seg);
+        if (LIVE.lateFu && LIVE.prevItem) {
+          LIVE.prevItem.fuAnswer = ((LIVE.prevItem.fuAnswer || "") + " " + seg).trim();
+          LIVE.prevItem.skipped = false;
+          LIVE.lateFu = false;
+        }
+        else if (LIVE.fuQuestions.length) LIVE.fuAnswerParts.push(seg);
         else LIVE.answerParts.push(seg);
         if (LIVE.speechStartedAt) {
           LIVE.speakingMs += Math.max(0, now - LIVE.speechStartedAt);
@@ -496,6 +517,7 @@
     LIVE.speakingMs = 0;
     LIVE.speechStartedAt = 0;
     LIVE.finalisedFor = null;
+    LIVE.lateFu = false;
     LIVE.questionStartedAt = Date.now();
     var round = currentRound(), item = currentItem();
     LIVE.botTag = round && item
@@ -506,6 +528,7 @@
     var sess = S.session, round = currentRound();
     if (!sess || !round || !LIVE) return { ok: false };
     if (name === "next_question") {
+      LIVE.prevItem = currentItem();
       liveFinaliseItem();
       sess.ii++;
       renderProgress();
@@ -514,7 +537,8 @@
       }
       liveResetQuestion();
       var item = currentItem();
-      return { nextQuestion: item.q, questionNumber: sess.ii + 1, totalQuestions: round.items.length };
+      LIVE.expectQ = item.q;
+      return { nextQuestion: item.q, questionNumber: sess.ii + 1, totalQuestions: round.items.length, instruction: "Ask this question now as your very next spoken turn. Do not ask any follow-up on the previous question." };
     }
     if (name === "end_round") {
       liveFinaliseItem();

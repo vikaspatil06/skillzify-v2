@@ -1659,8 +1659,9 @@ function liveSystemInstruction(r) {
     "HOW THE ROUND RUNS:\n" +
     "- Open with a one-or-two-sentence greeting" + (r.candidateName ? " using the candidate's first name, " + r.candidateName + "," : "") + " then ask question 1.\n" +
     "- Ask ONE question at a time. After the candidate answers, you may ask at most two short follow-ups on that question: go deeper if the answer was strong, ask them to clarify or expand if it was incomplete, probe a specific point they missed, step down to something simpler if they are stuck, or redirect them if they went off topic.\n" +
-    "- When you are done with a question (answer plus any follow-ups), call the next_question tool. It returns the next question to ask. Ask it naturally, in your own words if you like, without changing what it asks.\n" +
-    "- After the final question, call the end_round tool, then say a brief, neutral closing line.\n\n" +
+    "- Call the next_question tool ONLY when you are completely finished with the current question, including all follow-ups. Do not call it early or while you still want to probe the current answer.\n" +
+    "- The tool returns the next question. Your very next spoken turn after calling it MUST be that question, asked naturally in your own words without changing what it asks. Never ask another follow-up on the previous question after calling next_question.\n" +
+    "- Every question in the list must be asked, in order. Never skip one. Only after the final question has been asked and answered, call the end_round tool, then say a brief, neutral closing line.\n\n" +
     "HARD RULES:\n" +
     "- NEVER reveal answers, solutions, hints, or any scoring rubric. Never say whether an answer was right or wrong; acknowledge neutrally (\"Okay.\", \"I see.\", \"Thank you.\") and move on.\n" +
     "- Never praise or criticise correctness. Never teach. If the candidate asks for a hint or the answer, politely decline and repeat or rephrase the question once.\n" +

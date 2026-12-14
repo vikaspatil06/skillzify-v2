@@ -16,14 +16,14 @@
    requires editing this file. Bump CACHE on any behaviour change. */
 "use strict";
 
-var CACHE = "skillzify-shell-v2";
+var CACHE = "skillzify-shell-v3";
 var SHELL = [
   "./",
   "./index.html",
   "./assets/js/nav.js",
   "./assets/js/footer.js",
   "./assets/logo-light-small.png",
-  "./assets/icon-192.png",
+  "./assets/icon-192.png?v=2",
   "./manifest.webmanifest"
 ];
 
