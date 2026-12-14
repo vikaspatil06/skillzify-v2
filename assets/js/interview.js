@@ -357,6 +357,267 @@
     try { rec.start(); } catch (e) { stopMic(); }
   }
 
+  /* ================= Live Voice interview (14 Dec 2026) =================
+     A real spoken conversation instead of the text exchange: the
+     browser streams mic audio to the Live API over WebSocket with
+     a single-use ephemeral token minted by our server (the API key
+     never reaches the browser; model + system instruction + tools
+     are locked into the token). The client still owns the plan:
+     the model asks the current question, follows up adaptively,
+     and calls next_question / end_round tools to advance. Candidate
+     speech is transcribed onto the plan items, so scoring, the
+     report and history work exactly as in text mode. Every failure
+     falls back to the existing flow with answers preserved — the
+     candidate is never stranded. Coding, aptitude and GD rounds
+     keep their existing UIs. */
+  function liveSupported() {
+    try { return !!(window.SkillzifyLive && window.SkillzifyLive.supported()); } catch (e) { return false; }
+  }
+  function liveEligible(round) {
+    return !!(round && (round.kind === "technical" || round.kind === "hr" || round.kind === "project") &&
+      round.items.length && round.items.every(function (it) { return it.kind === "open"; }));
+  }
+  function liveVoiceFor(round) {
+    if (round.persona) {
+      var byRole = { "Technical Lead": "Charon", "Hiring Manager": "Kore", "HR Manager": "Aoede" };
+      if (byRole[round.persona.role]) return byRole[round.persona.role];
+    }
+    var style = S.session ? S.session.config.style : "Professional";
+    return style === "Friendly" ? "Aoede" : style === "Challenging" ? "Fenrir" : "Kore";
+  }
+  function liveApiBase() {
+    try { return /\.onrender\.com$/.test(window.location.hostname) ? "" : "https://skillzify-v2.onrender.com"; }
+    catch (e) { return "https://skillzify-v2.onrender.com"; }
+  }
+  function liveIdToken() {
+    try {
+      var A = window.SkillzifyAuth;
+      if (!A || typeof A.idToken !== "function") return Promise.resolve("");
+      var p = A.idToken();
+      if (!p || typeof p.then !== "function") return Promise.resolve("");
+      var timeoutP = new Promise(function (resolve) { setTimeout(function () { resolve(""); }, 3000); });
+      return Promise.race([p, timeoutP]).catch(function () { return ""; });
+    } catch (e) { return Promise.resolve(""); }
+  }
+  var LIVE = null; // active live-round state, or null
+  function liveStop() {
+    if (LIVE && LIVE.handle) { try { LIVE.handle.stop(); } catch (e) {} }
+    LIVE = null;
+  }
+  function renderLiveComposer(stateText) {
+    var el = $("iv-composer");
+    if (!el || !S.session) return;
+    var muted = LIVE && LIVE.handle && LIVE.handle.muted();
+    el.innerHTML =
+      '<div class="iv-composer">' +
+      '<p class="hint" id="iv-live-state" style="margin:0 0 8px">' + esc(stateText || "") + "</p>" +
+      '<div class="iv-actions">' +
+      '<button class="btn btn-ghost" id="iv-live-mute" type="button">' + (muted ? "🔇 Mic off — tap to unmute" : "🎙️ Mic on — tap to mute") + "</button>" +
+      '<button class="btn btn-ghost" id="iv-live-next" type="button">Move to next question →</button>' +
+      '<button class="btn btn-ghost" id="iv-live-text" type="button">Switch to text</button>' +
+      '<button class="btn btn-ghost" id="iv-live-end" type="button">End round</button>' +
+      "</div>" +
+      '<p class="hint" style="margin:6px 0 0">Speak naturally — you can interrupt the interviewer, and answer in English or Hindi. Nothing is recorded; only the transcript of your answers is kept, for scoring.</p>' +
+      "</div>";
+    $("iv-live-mute").addEventListener("click", function () {
+      if (!LIVE || !LIVE.handle) return;
+      LIVE.handle.setMuted(!LIVE.handle.muted());
+      renderLiveComposer(LIVE.stateText);
+    });
+    $("iv-live-next").addEventListener("click", function () {
+      if (!LIVE || !LIVE.handle) return;
+      LIVE.handle.sendText("[The candidate has finished this answer and asked to move to the next question. Call next_question now.]");
+      toast("Asked the interviewer to move on.");
+    });
+    $("iv-live-text").addEventListener("click", function () { liveFallback("You switched this round to text — your spoken answers so far are kept."); });
+    $("iv-live-end").addEventListener("click", function () { liveFinishRound(); });
+  }
+  function liveSetState(text) {
+    if (LIVE) LIVE.stateText = text;
+    var el = $("iv-live-state");
+    if (el) el.textContent = text;
+  }
+  /* Caption bubbles: one growing bubble per speaker turn, updated
+     in place as transcription fragments arrive. */
+  function liveCaption(who, text, done) {
+    var sess = S.session;
+    if (!sess || !LIVE) return;
+    var idx = who === "bot" ? LIVE.botBubble : LIVE.meBubble;
+    if (idx === -1 || !sess.transcript[idx] || sess.transcript[idx].who !== who) {
+      sess.transcript.push({ who: who, text: text, tag: who === "bot" ? LIVE.botTag : "" });
+      idx = sess.transcript.length - 1;
+      if (who === "bot") LIVE.botBubble = idx; else LIVE.meBubble = idx;
+    } else {
+      sess.transcript[idx].text = text;
+    }
+    var now = Date.now();
+    if (done || now - LIVE.lastCaptionRender > 180) {
+      LIVE.lastCaptionRender = now;
+      renderTranscript();
+    }
+    if (!done) return;
+    if (who === "bot") {
+      LIVE.botBubble = -1;
+      /* Bot turns after the question itself that contain a question
+         are follow-ups — recorded for the scoring payload. */
+      if (LIVE.botTurns > 0 && text.indexOf("?") !== -1) LIVE.fuQuestions.push(text.trim());
+      LIVE.botTurns++;
+    } else {
+      LIVE.meBubble = -1;
+      var seg = text.trim();
+      if (seg) {
+        if (LIVE.fuQuestions.length) LIVE.fuAnswerParts.push(seg);
+        else LIVE.answerParts.push(seg);
+        if (LIVE.speechStartedAt) {
+          LIVE.speakingMs += Math.max(0, now - LIVE.speechStartedAt);
+          LIVE.speechStartedAt = 0;
+        }
+      }
+    }
+  }
+  function liveFinaliseItem() {
+    var item = currentItem();
+    if (!item || !LIVE || LIVE.finalisedFor === item) return;
+    LIVE.finalisedFor = item;
+    item.answer = LIVE.answerParts.join(" ").trim();
+    item.fuQ = LIVE.fuQuestions.join(" / ").slice(0, 500);
+    item.fuAnswer = LIVE.fuAnswerParts.join(" ").trim();
+    item.viaVoice = true;
+    item.voiceMs = LIVE.speakingMs;
+    item.answerMs = LIVE.questionStartedAt ? Date.now() - LIVE.questionStartedAt : 0;
+    item.skipped = !item.answer && !item.fuAnswer;
+    item.band = bandOf(item, item.answer).band;
+  }
+  function liveResetQuestion() {
+    LIVE.answerParts = [];
+    LIVE.fuAnswerParts = [];
+    LIVE.fuQuestions = [];
+    LIVE.botTurns = 0;
+    LIVE.speakingMs = 0;
+    LIVE.speechStartedAt = 0;
+    LIVE.finalisedFor = null;
+    LIVE.questionStartedAt = Date.now();
+    var round = currentRound(), item = currentItem();
+    LIVE.botTag = round && item
+      ? (round.persona ? round.persona.name + " · " + round.persona.role : round.label + " · " + (TOPIC_LABEL[item.topic] || item.topic))
+      : "";
+  }
+  function liveTool(name) {
+    var sess = S.session, round = currentRound();
+    if (!sess || !round || !LIVE) return { ok: false };
+    if (name === "next_question") {
+      liveFinaliseItem();
+      sess.ii++;
+      renderProgress();
+      if (sess.ii >= round.items.length) {
+        return { roundComplete: true, instruction: "That was the final question. Call end_round now, then say a brief, neutral closing line." };
+      }
+      liveResetQuestion();
+      var item = currentItem();
+      return { nextQuestion: item.q, questionNumber: sess.ii + 1, totalQuestions: round.items.length };
+    }
+    if (name === "end_round") {
+      liveFinaliseItem();
+      LIVE.ending = true;
+      liveSetState("🎙️ Round complete — scoring…");
+      /* Let the closing line play, then score the round. */
+      setTimeout(function () { if (LIVE && LIVE.ending) liveFinishRound(); }, 6000);
+      return { ok: true };
+    }
+    return { ok: false };
+  }
+  function liveFinishRound() {
+    if (!S.session) { liveStop(); return; }
+    liveFinaliseItem();
+    var round = currentRound();
+    if (round) round.liveDone = true;
+    liveStop();
+    endRound();
+  }
+  function liveFallback(message) {
+    var sess = S.session, round = currentRound();
+    liveFinaliseItem();
+    liveStop();
+    if (!sess || !round) return;
+    round.liveFallback = true;
+    if (message) pushSys(message);
+    /* Continue this round in the existing text flow from the
+       current unanswered item. */
+    while (sess.ii < round.items.length && typeof round.items[sess.ii].answer === "string" && round.items[sess.ii].answer) sess.ii++;
+    if (sess.ii >= round.items.length) { endRound(); return; }
+    sess.phase = "main";
+    askCurrent();
+  }
+  function startLiveRound(round) {
+    var sess = S.session, c = sess.config;
+    round.liveStarted = true;
+    sess.phase = "live";
+    LIVE = {
+      handle: null, stateText: "🎙️ Connecting to your interviewer… allow microphone access if asked.",
+      botBubble: -1, meBubble: -1, lastCaptionRender: 0, ending: false
+    };
+    liveResetQuestion();
+    renderProgress();
+    renderLiveComposer(LIVE.stateText);
+    var minutes = Math.max(5, Math.min(15, Math.round(round.items.length * 2.5)));
+    liveIdToken().then(function (tok) {
+      if (!S.session || !LIVE) return;
+      return fetch(liveApiBase() + "/api/interview-live-token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token: tok || "",
+          round: {
+            label: round.label,
+            personaName: round.persona ? round.persona.name : "",
+            personaRole: round.persona ? round.persona.role : "",
+            style: round.persona ? round.persona.style : c.style,
+            role: c.role, experience: c.experience, difficulty: c.difficulty,
+            companyName: sess.companyName || "",
+            candidateName: S.profile.name || "",
+            questions: round.items.map(function (it) { return it.q; }),
+            minutes: minutes,
+            voice: liveVoiceFor(round)
+          }
+        })
+      }).then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); });
+    }).then(function (res) {
+      if (!S.session || !LIVE) return;
+      if (!res || !res.data || !res.data.ok || !res.data.token) {
+        var code = res && res.data && res.data.code;
+        if (code === "POOL_CAP") { sess.aiDead = true; pushSys(POOL_MSG); }
+        liveFallback(code === "POOL_CAP" ? null : "The live interviewer could not start just now — continuing this round in text. Your questions and scoring are unchanged.");
+        return;
+      }
+      sess.aiCalls++;
+      LIVE.handle = window.SkillzifyLive.start({
+        token: res.data.token,
+        model: res.data.model,
+        onState: function (state) {
+          if (!LIVE) return;
+          if (state === "live") liveSetState("🔴 Live — your interviewer is listening. Speak when ready.");
+          else if (state === "reconnecting") liveSetState("🎙️ Connection hiccup — reconnecting…");
+          else if (state === "connecting") liveSetState("🎙️ Connecting to your interviewer…");
+        },
+        onCaption: function (who, text, done) {
+          if (who === "me" && !done && LIVE && !LIVE.speechStartedAt) LIVE.speechStartedAt = Date.now();
+          liveCaption(who, text, done);
+        },
+        onTool: liveTool,
+        onError: function (err) {
+          if (!S.session || !LIVE || LIVE.ending) return;
+          var msg = err && err.message === "mic-denied"
+            ? "Microphone access was blocked, so this round continues in text. Allow the mic in your browser to use Live Voice next time."
+            : "The live connection dropped — continuing this round in text. Your spoken answers so far are kept.";
+          liveFallback(msg);
+        }
+      });
+    }).catch(function () {
+      if (!S.session || !LIVE) return;
+      liveFallback("The live interviewer could not start just now — continuing this round in text. Your questions and scoring are unchanged.");
+    });
+  }
+
   function renderSetup() {
     clearTimers();
     S.session = null;
@@ -425,7 +686,7 @@
             field("Duration", '<select class="input" id="iv-dur">' + DURATIONS.map(function (d) { return '<option value="' + d + '"' + (d === c.duration ? " selected" : "") + ">" + d + " minutes</option>"; }).join("") + "</select>", "Sets how many questions per round.") +
             field("Interviewer style", '<select class="input" id="iv-style">' + options(STYLE_LIST, c.style) + "</select>", "Friendly encourages, Professional is neutral, Challenging pushes back.") +
             field("Company simulation (optional)", '<select class="input" id="iv-company"><option value="">None — general interview</option>' + COMPANIES.map(function (co) { return '<option value="' + co.id + '"' + (c.company === co.id ? " selected" : "") + ">" + esc(co.name) + "</option>"; }).join("") + "</select>", BANK.simDisclaimer || "") +
-            field("Answer mode", '<select class="input" id="iv-mode">' + ["Text", "Voice"].map(function (m) { return '<option value="' + m + '"' + (c.mode === m ? " selected" : "") + (m === "Voice" && !recogSupported() ? " disabled" : "") + ">" + m + (m === "Voice" ? " 🎤" : "") + "</option>"; }).join("") + "</select>", recogSupported() ? "Voice: the interviewer reads questions aloud and you can answer by speaking (transcript stays editable). Text is always available." : "Voice answers need Chrome or Edge — speech recognition isn't available in this browser. Text mode works everywhere.") +
+            field("Answer mode", '<select class="input" id="iv-mode">' + [["Live", "Live Voice 🎙️"], ["Voice", "Voice 🎤"], ["Text", "Text"]].map(function (pair) { var m = pair[0]; var dis = (m === "Live" && !liveSupported()) || (m === "Voice" && !recogSupported()); return '<option value="' + m + '"' + (c.mode === m ? " selected" : "") + (dis ? " disabled" : "") + ">" + pair[1] + "</option>"; }).join("") + "</select>", liveSupported() ? "Live Voice: a real spoken conversation with the AI interviewer — it asks, listens, follows up and you can interrupt it, in English or Hindi. Voice: questions read aloud, answers by mic into an editable box. Text always works." : "Live Voice needs a browser with microphone access (Chrome or Edge). Text mode works everywhere.") +
             field("Full Drive pass mark", '<select class="input" id="iv-threshold">' + [30, 40, 50].map(function (t) { return '<option value="' + t + '"' + ((c.driveThreshold || 40) === t ? " selected" : "") + ">" + t + " / 100</option>"; }).join("") + "</select>", "Full Drive only: score below this in any round and the drive ends, like a real elimination round.") +
           "</div>" +
           '<div class="field" style="margin-top:6px"><label for="iv-file">📄 Resume (optional — unlocks resume-based questions)</label>' +
@@ -1105,7 +1366,7 @@
       (sess.config.mode === "Voice" ? '<button class="btn btn-ghost btn-sm" id="iv-mute" type="button">' + (S.voice.muted ? "🔇 Voice off" : "🔊 Voice on") + "</button>" : "") +
       '<button class="btn btn-ghost btn-sm" id="iv-quit" type="button" style="margin-left:auto">End interview</button>';
     $("iv-quit").addEventListener("click", function () {
-      if (window.confirm("End this interview now? It won't be scored or saved.")) { stopMic(); stopSpeak(); clearTimers(); S.session = null; renderSetup(); }
+      if (window.confirm("End this interview now? It won't be scored or saved.")) { liveStop(); stopMic(); stopSpeak(); clearTimers(); S.session = null; renderSetup(); }
     });
     var muteBtn = $("iv-mute");
     if (muteBtn) muteBtn.addEventListener("click", function () {
@@ -1155,6 +1416,7 @@
       return;
     }
     if (sess.phase === "gd-wait") { el.innerHTML = '<p class="hint" style="margin-top:12px">💬 The discussion continues…</p>'; return; }
+    if (sess.phase === "live") { renderLiveComposer(LIVE ? LIVE.stateText : "🎙️ Live Voice round"); return; }
     if (sess.phase === "scoring") { el.innerHTML = '<p class="hint" style="margin-top:12px">⏳ Scoring this round…</p>'; return; }
     if (sess.phase === "done") { el.innerHTML = ""; return; }
     var placeholder = sess.phase === "approach" ? "Explain your approach: what was the core idea, and why does it work?"
@@ -1216,11 +1478,15 @@
       : c.style === "Challenging"
       ? "Let's begin" + name + ". This interview covers " + scope + ". I expect precise, complete answers — vague generalities won't score, and I will push on anything that sounds memorised. First question."
       : "Hello" + name + ", welcome to your Skillzify interview for the " + c.role + " role. We'll cover " + scope + ". Answer in your own words, with examples where you can. First question.";
-    pushBot(intro, "Welcome");
+    var first = currentRound();
+    var firstLive = c.mode === "Live" && liveEligible(first) && liveSupported();
+    /* In Live Voice the interviewer greets and introduces itself
+       out loud — a text intro bubble would only duplicate it. */
+    if (!firstLive) pushBot(intro, "Welcome");
     if (co) pushSys("🏢 " + co.name + " simulation — " + co.note + " " + (BANK.simDisclaimer || ""));
     if (c.mode === "Voice") pushSys("🎤 Voice mode is on: questions are read aloud, and you can answer with the mic button (the transcript stays editable before you send it).");
-    var first = currentRound();
-    if (first.persona) pushBot(first.persona.intro, first.persona.name + " · " + first.persona.role);
+    if (c.mode === "Live") pushSys("🎙️ Live Voice is on: this is a spoken conversation — allow microphone access, answer out loud in English or Hindi, and interrupt the interviewer any time. Coding and aptitude rounds stay on screen.");
+    if (first.persona && !firstLive) pushBot(first.persona.intro, first.persona.name + " · " + first.persona.role);
     if (first.kind === "gd" && first.gdTopic) {
       pushBot("Today's topic: \"" + first.gdTopic.title + "\"\n\n" + first.gdTopic.brief + "\n\nThe three participants will open, then it's your turn — contribute at least twice, take a clear position, and build on what others say.", "Moderator");
       pushSys("The other participants are simulations with their own positions; only your contributions are scored.");
@@ -1232,6 +1498,10 @@
   function askCurrent() {
     var sess = S.session, item = currentItem(), round = currentRound();
     if (round && round.kind === "gd") { gdAdvance(); return; }
+    if (sess.config.mode === "Live" && liveEligible(round) && !round.liveStarted && !round.liveFallback && liveSupported()) {
+      startLiveRound(round);
+      return;
+    }
     if (!item) { endRound(); return; }
     renderProgress();
     if (item.kind === "aptitude") {
@@ -1593,9 +1863,10 @@
     if (sess.ri >= sess.rounds.length) { finishInterview(); return; }
     var next = currentRound();
     pushSys(next.label + " — " + next.items.length + (next.kind === "coding" ? " problem(s)" : " question(s)"));
-    if (next.persona) {
+    var nextLive = sess.config.mode === "Live" && liveEligible(next) && liveSupported();
+    if (next.persona && !nextLive) {
       pushBot(next.persona.intro, next.persona.name + " · " + next.persona.role);
-    } else if (next.kind === "hr") {
+    } else if (next.kind === "hr" && !nextLive) {
       pushBot(sess.config.style === "Friendly"
         ? "Great work so far! Now let's talk about you — your experiences, how you work with people, and what you're aiming for."
         : "That concludes the technical portion. Now the HR round — I want specific, real examples from your own experience, structured clearly: situation, your actions, the result.", next.label);
@@ -1941,6 +2212,7 @@
     var sess = S.session;
     if (!sess) return;
     sess.phase = "done";
+    liveStop();
     stopMic();
     stopSpeak();
     if (sess.config.type === "Full Drive" && !sess.driveOutcome) sess.driveOutcome = { cleared: true, threshold: sess.config.driveThreshold || 40 };
@@ -2090,7 +2362,7 @@
       '<div style="max-width:920px;margin:0 auto;display:grid;gap:16px">' +
         '<div class="card"><div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><div><div class="iv-big-score">' + report.overall + '<span style="font-size:1.1rem;color:var(--muted)">/100</span></div><span class="hint">Overall score</span></div>' +
           '<div style="flex:1;min-width:240px"><h3 style="margin:0 0 4px">📋 Interview report — ' + esc(report.role) + '</h3>' +
-          '<p class="hint" style="margin:0">' + fmtDate(report.at) + " · " + esc(report.type) + " · " + esc(report.difficulty) + " · " + esc(report.style) + (report.companyName ? " · 🏢 " + esc(report.companyName) + " simulation" : "") + (report.mode === "Voice" ? " · 🎤 Voice mode" : "") + (typeof report.jdPct === "number" ? " · 🎯 JD match " + report.jdPct + "%" : "") + (report.resumeUsed ? " · resume-based questions included" : "") + " · AI calls used: " + report.aiCalls + "</p>" +
+          '<p class="hint" style="margin:0">' + fmtDate(report.at) + " · " + esc(report.type) + " · " + esc(report.difficulty) + " · " + esc(report.style) + (report.companyName ? " · 🏢 " + esc(report.companyName) + " simulation" : "") + (report.mode === "Voice" ? " · 🎤 Voice mode" : report.mode === "Live" ? " · 🎙️ Live Voice" : "") + (typeof report.jdPct === "number" ? " · 🎯 JD match " + report.jdPct + "%" : "") + (report.resumeUsed ? " · resume-based questions included" : "") + " · AI calls used: " + report.aiCalls + "</p>" +
           (report.companyName ? '<p class="hint" style="margin:4px 0 0">' + esc(BANK.simDisclaimer || "") + "</p>" : "") +
           '<p style="margin:8px 0 0;font-size:.92rem">' + esc(readiness) + '</p>' +
           '<p class="hint" style="margin:6px 0 0">' + esc(scoringNote) + " This is a practice-based estimate from one session — not a hiring probability.</p></div></div>" +

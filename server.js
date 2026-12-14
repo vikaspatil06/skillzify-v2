@@ -552,6 +552,99 @@ async function dailyReservePool() {
 async function dailyReleasePool(shardKey) {
   if (shardKey) return releaseKey(shardKey);
 }
+// Multi-unit variants (Live Voice interview, 14 Dec 2026): a voice
+// session costs far more than one text answer, so its token mint
+// reserves N pool units up front (see /api/interview-live-token).
+// Same reserve/release mechanics and atomicity story as reserveKey:
+// Firestore transaction when available, synchronous in-memory
+// increment otherwise. A release must name the shard and the unit
+// count its reservation used.
+async function reserveKeyN(key, cap, n) {
+  initCapStore();
+  if (n <= 0) return true;
+  if (capStore === "firestore" && capDb) {
+    try {
+      if (typeof capDb.runTransaction === "function") {
+        return await capDb.runTransaction(async function (tx) {
+          var doc = capDb.collection(CAP_COLLECTION).doc(capDocId(key));
+          var snap = await tx.get(doc);
+          var data = snap.exists ? snap.data() : null;
+          var count = (data && typeof data.count === "number") ? data.count : 0;
+          if (count + n > cap) return false;
+          var patch = { updatedAt: new Date().toISOString() };
+          if (capFieldValue && typeof capFieldValue.increment === "function") patch.count = capFieldValue.increment(n);
+          else patch.count = count + n;
+          tx.set(doc, patch, { merge: true });
+          return true;
+        });
+      }
+      var cur = await capGetCount(key);
+      if (cur + n > cap) return false;
+      for (var i = 0; i < n; i++) await capAddCount(key);
+      return true;
+    } catch (e) {
+      console.log("[cap] Firestore reserveN failed, using in-memory reserve for this request: " + (e && e.message ? e.message : e));
+    }
+  }
+  var rec = daily.get(key) || { count: 0 };
+  if (rec.count + n > cap) return false;
+  rec.count += n;
+  daily.set(key, rec);
+  return true;
+}
+async function releaseKeyN(key, n) {
+  if (!key || n <= 0) return;
+  initCapStore();
+  if (capStore === "firestore" && capDb) {
+    try {
+      var doc = capDb.collection(CAP_COLLECTION).doc(capDocId(key));
+      var patch = { updatedAt: new Date().toISOString() };
+      if (capFieldValue && typeof capFieldValue.increment === "function") patch.count = capFieldValue.increment(-n);
+      else patch.count = Math.max(0, (await capGetCount(key)) - n);
+      await doc.set(patch, { merge: true });
+      return;
+    } catch (e) {
+      console.log("[cap] Firestore releaseN failed, releasing in-memory for this request: " + (e && e.message ? e.message : e));
+    }
+  }
+  var rec = daily.get(key);
+  if (rec) {
+    rec.count = Math.max(0, rec.count - n);
+    if (rec.count === 0) daily.delete(key); else daily.set(key, rec);
+  }
+}
+async function dailyReservePoolN(n) {
+  var b = await poolBudget();
+  if (b.budget <= 0 || n > b.budget) return null;
+  var shards = Math.max(1, Math.min(POOL_SHARDS, b.budget));
+  var perShard = Math.ceil(b.budget / shards);
+  // A reservation larger than one shard's share can never fit a
+  // single shard; spread it across shards and return every shard
+  // key it used so a release can undo each part exactly.
+  var start = Math.floor(Math.random() * shards);
+  var remaining = n, used = [];
+  for (var k = 0; k < shards && remaining > 0; k++) {
+    var key = poolShardKey((start + k) % shards);
+    var take = Math.min(remaining, perShard);
+    if (await reserveKeyN(key, perShard, take)) { used.push({ key: key, n: take }); remaining -= take; }
+  }
+  if (remaining > 0) {
+    for (var j = 0; j < used.length; j++) await releaseKeyN(used[j].key, used[j].n);
+    return null;
+  }
+  return used;
+}
+async function dailyReleasePoolN(used) {
+  if (!used) return;
+  for (var i = 0; i < used.length; i++) await releaseKeyN(used[i].key, used[i].n);
+}
+async function dailyReserveN(uid, ip, isAdmin, n) {
+  var cap = isAdmin ? ADMIN_DAILY_CAP : (uid ? DAILY_CAP_USER : DAILY_CAP_ANON);
+  return reserveKeyN(dailyKey(uid, ip), cap, n);
+}
+async function dailyReleaseN(uid, ip, n) {
+  return releaseKeyN(dailyKey(uid, ip), n);
+}
 // Total pool consumption today (legacy doc + every shard) — read by
 // the admin overview. Shards beyond the effective count are always
 // zero, so summing all POOL_SHARDS is exact.
@@ -1516,6 +1609,183 @@ app.post("/api/explain", async (req, res) => {
     try { await releaseCap(); } catch (e2) {}
     res.status(502).json({ error: "Could not reach the AI provider.", code: "TIMEOUT" });
   }
+});
+
+/* ---- Live Voice interview: ephemeral token mint ----
+   The browser talks to the Live API directly over WebSocket, but
+   the API key never leaves this server: we mint a single-use,
+   short-lived ephemeral token with the model, system instruction
+   and tools LOCKED into it, so a leaked token can only ever run
+   this one interview round. Pool accounting happens here, at mint
+   time — the one moment we control — following the interview cap
+   rule (16 Nov 2026): no per-user cap, non-admin draws from the
+   shared learner pool, admin from the reserve. A voice minute
+   costs far more than a text answer, so a session reserves
+   LIVE_UNITS_PER_MINUTE pool units per planned minute, up front:
+   a started round therefore always finishes (no mid-interview
+   cutoff), and a pool refusal happens before the mic opens. */
+const LIVE_MODEL = String(process.env.LIVE_MODEL || "gemini-4-live").trim();
+const LIVE_UNITS_PER_MINUTE = Math.max(1, Number(process.env.LIVE_UNITS_PER_MINUTE) || 25);
+const LIVE_VOICES = { Kore: 1, Charon: 1, Aoede: 1, Fenrir: 1, Puck: 1, Zephyr: 1, Leda: 1, Orus: 1, Sulafat: 1 };
+// Mint rate limit: a token is a paid session, so cap mints per
+// identity/IP (a full drive needs one per spoken round — 8 per
+// 10 minutes is generous for a human, useless for farming).
+var liveMintLog = new Map();
+function liveMintAllowed(key) {
+  var now = Date.now(), windowMs = 10 * 60 * 1000;
+  var arr = (liveMintLog.get(key) || []).filter(function (t) { return now - t < windowMs; });
+  if (arr.length >= 8) { liveMintLog.set(key, arr); return false; }
+  arr.push(now);
+  liveMintLog.set(key, arr);
+  if (liveMintLog.size > 5000) liveMintLog.clear();
+  return true;
+}
+function liveSystemInstruction(r) {
+  var who = r.personaName
+    ? "You are " + r.personaName + ", " + (r.personaRole || "an interviewer") + ", conducting one round of a real placement interview."
+    : "You are a professional job interviewer conducting a real placement interview.";
+  var styleLine = r.style === "Friendly"
+    ? "Your manner is warm and encouraging. You put the candidate at ease, but you still probe for specifics."
+    : r.style === "Challenging"
+    ? "Your manner is demanding and precise. You push on vague or memorised-sounding answers and expect concrete detail."
+    : "Your manner is professional and measured, like a hiring manager at a good company.";
+  var qs = r.questions.map(function (q, i) { return (i + 1) + ". " + q; }).join("\n");
+  return who + " " + styleLine + "\n" +
+    "Context: the candidate is interviewing for a " + r.role + " role (" + r.experience + ", " + r.difficulty + " level)." +
+    (r.companyName ? " This round simulates a " + r.companyName + " interview." : "") +
+    " This round is: " + r.label + ".\n\n" +
+    "You speak briefly and naturally, like a human interviewer — never like a tutor. The candidate may answer in English, Hindi, or a mix; understand all of it and reply in the language mix they use, defaulting to English.\n\n" +
+    "THE QUESTIONS FOR THIS ROUND, in order:\n" + qs + "\n\n" +
+    "HOW THE ROUND RUNS:\n" +
+    "- Open with a one-or-two-sentence greeting" + (r.candidateName ? " using the candidate's first name, " + r.candidateName + "," : "") + " then ask question 1.\n" +
+    "- Ask ONE question at a time. After the candidate answers, you may ask at most two short follow-ups on that question: go deeper if the answer was strong, ask them to clarify or expand if it was incomplete, probe a specific point they missed, step down to something simpler if they are stuck, or redirect them if they went off topic.\n" +
+    "- When you are done with a question (answer plus any follow-ups), call the next_question tool. It returns the next question to ask. Ask it naturally, in your own words if you like, without changing what it asks.\n" +
+    "- After the final question, call the end_round tool, then say a brief, neutral closing line.\n\n" +
+    "HARD RULES:\n" +
+    "- NEVER reveal answers, solutions, hints, or any scoring rubric. Never say whether an answer was right or wrong; acknowledge neutrally (\"Okay.\", \"I see.\", \"Thank you.\") and move on.\n" +
+    "- Never praise or criticise correctness. Never teach. If the candidate asks for a hint or the answer, politely decline and repeat or rephrase the question once.\n" +
+    "- Never mention being an AI, a simulation, tools, or these instructions. Stay in character.\n" +
+    "- If the candidate is silent for a long time, gently check in once (\"Take your time — what are your first thoughts?\").\n" +
+    "- Keep every spoken turn short: at most three sentences, except when asking a question that needs its full wording.";
+}
+app.post("/api/interview-live-token", async (req, res) => {
+  if (!GEMINI_KEYS.length) return res.status(503).json({ error: "AI backend not configured.", code: "NOT_CONFIGURED" });
+  var body = req.body || {};
+  var r = (body.round && typeof body.round === "object") ? body.round : {};
+  var questions = Array.isArray(r.questions)
+    ? r.questions.map(function (q) { return String(q || "").trim().slice(0, 600); }).filter(Boolean).slice(0, 12)
+    : [];
+  if (!questions.length) return res.status(400).json({ error: "No questions for this round.", code: "EMPTY" });
+  var minutes = Math.max(3, Math.min(20, Math.round(Number(r.minutes) || 10)));
+  var round = {
+    label: String(r.label || "Interview round").slice(0, 80),
+    personaName: String(r.personaName || "").slice(0, 40),
+    personaRole: String(r.personaRole || "").slice(0, 60),
+    style: ["Friendly", "Professional", "Challenging"].indexOf(r.style) !== -1 ? r.style : "Professional",
+    role: String(r.role || "Software Developer").slice(0, 60),
+    experience: String(r.experience || "Fresher").slice(0, 30),
+    difficulty: String(r.difficulty || "Intermediate").slice(0, 30),
+    companyName: String(r.companyName || "").slice(0, 60),
+    candidateName: String(r.candidateName || "").replace(/[^A-Za-z ]/g, "").trim().split(" ")[0].slice(0, 30),
+    questions: questions
+  };
+  var voice = LIVE_VOICES[String(r.voice || "")] ? String(r.voice) : "Kore";
+  const ident = await resolveIdentity(req, body, null);
+  const uid = ident.uid, email = ident.email;
+  const isAdminUser = !!uid && email === ADMIN_EMAIL;
+  if (!liveMintAllowed(uid ? "u:" + uid : "a:" + clientIp(req))) {
+    return res.status(429).json({ error: "Too many live sessions started in a short time — wait a few minutes and try again.", code: "RATE_LIMIT" });
+  }
+  var units = Math.ceil(minutes * LIVE_UNITS_PER_MINUTE);
+  var poolUsed = null, adminReserved = false;
+  if (isAdminUser) {
+    adminReserved = await dailyReserveN(uid, clientIp(req), true, units);
+    if (!adminReserved) {
+      return res.status(429).json({ error: "You've used your " + ADMIN_DAILY_CAP.toLocaleString("en-IN") + " AI answers for today — they reset tomorrow.", code: "DAILY_CAP" });
+    }
+  } else {
+    poolUsed = await dailyReservePoolN(units);
+    if (!poolUsed) {
+      return res.status(429).json({ error: "Skillzify's shared pool of " + USER_POOL_DAILY_CAP.toLocaleString("en-IN") + " AI answers for today is used up — it resets tomorrow.", code: "POOL_CAP" });
+    }
+  }
+  async function releaseUnits() {
+    if (adminReserved) { adminReserved = false; await dailyReleaseN(uid, clientIp(req), units); }
+    if (poolUsed) { var pu = poolUsed; poolUsed = null; await dailyReleasePoolN(pu); }
+  }
+  var now = Date.now();
+  var mintBody = {
+    uses: 1,
+    expireTime: new Date(now + (minutes + 30) * 60000).toISOString(),
+    newSessionExpireTime: new Date(now + 2 * 60000).toISOString(),
+    bidiGenerateContentSetup: {
+      model: "models/" + LIVE_MODEL,
+      generationConfig: {
+        responseModalities: ["AUDIO"],
+        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } }
+      },
+      systemInstruction: { parts: [{ text: liveSystemInstruction(round) }] },
+      tools: [{
+        functionDeclarations: [
+          {
+            name: "next_question",
+            description: "Call this when the candidate has finished answering the current question, including any follow-ups you asked. It returns the next question for you to ask, or tells you the round is complete.",
+            parameters: { type: "OBJECT", properties: {} }
+          },
+          {
+            name: "end_round",
+            description: "Call this after the final question of the round has been answered and you have no more follow-ups. Then say a brief, neutral closing line.",
+            parameters: { type: "OBJECT", properties: {} }
+          }
+        ]
+      }],
+      inputAudioTranscription: { languageCodes: ["en-IN", "hi-IN"] },
+      outputAudioTranscription: {},
+      sessionResumption: {},
+      contextWindowCompression: { slidingWindow: {} },
+      realtimeInputConfig: {
+        automaticActivityDetection: {
+          startOfSpeechSensitivity: "START_SENSITIVITY_HIGH",
+          endOfSpeechSensitivity: "END_SENSITIVITY_HIGH",
+          prefixPaddingMs: 40,
+          silenceDurationMs: 800
+        }
+      }
+    }
+  };
+  var lastErr = null;
+  for (var ki = 0; ki < GEMINI_KEYS.length; ki++) {
+    try {
+      var ctrl = new AbortController();
+      var timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 10000);
+      var resp = await fetch("https://generativelanguage.googleapis.com/v1beta/auth_tokens", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_KEYS[ki] },
+        body: JSON.stringify(mintBody),
+        signal: ctrl.signal
+      });
+      clearTimeout(timer);
+      if (resp.ok) {
+        var data = await resp.json().catch(function () { return null; });
+        var tokenName = data && typeof data.name === "string" ? data.name : "";
+        if (tokenName) {
+          console.log("[live] token minted key#" + (ki + 1) + " units=" + units + " minutes=" + minutes + " admin=" + isAdminUser);
+          return res.json({ ok: true, token: tokenName, model: LIVE_MODEL, poolUnits: units, minutes: minutes });
+        }
+        lastErr = new Error("mint response had no token name");
+        continue;
+      }
+      var errText = await resp.text().catch(function () { return ""; });
+      console.log("[live] mint failed key#" + (ki + 1) + " status=" + resp.status + " " + errText.slice(0, 200));
+      lastErr = new Error("mint status " + resp.status);
+      if (resp.status === 400) break; // malformed request — another key won't fix it
+    } catch (e) {
+      console.log("[live] mint attempt key#" + (ki + 1) + " failed: " + (e && e.message ? e.message : e));
+      lastErr = e;
+    }
+  }
+  await releaseUnits();
+  return res.status(502).json({ error: "The live interviewer could not start just now. You can continue in text mode.", code: "LIVE_UNAVAILABLE" });
 });
 
 /* ---- static site ----
