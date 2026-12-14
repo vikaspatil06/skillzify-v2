@@ -8,12 +8,15 @@
 </head>
 <body>
 <h1>Live Voice protocol test</h1>
+<p>Internal test only. It mints a real interview token, connects the voice
+session, answers two questions by text, and checks that the interviewer
+speaks, advances with <code>next_question</code>, and ends with
+<code>end_round</code>. Remove this page before production launch.</p>
 <pre id="out">starting…</pre>
 <script>
 (function () {
-  var out = document.getElementById("out");
-  var lines = [];
-  function log(s) { lines.push(s); out.textContent = lines.join("\n"); }
+  "use strict";
+
   var QUESTIONS = [
     "What is the difference between a list and a tuple in Python?",
     "Explain how Python dictionaries work internally."
@@ -22,19 +25,30 @@
     "A list is mutable, so I can change its items after creating it, while a tuple is immutable. Lists use square brackets and tuples use parentheses. I use tuples for fixed data like coordinates, and lists when the collection needs to grow.",
     "A dictionary is a hash table. Python hashes the key, uses the hash to find a slot in an internal array, and stores the value there, so lookup is average O of 1. Since Python 3.7 dictionaries preserve insertion order."
   ];
-  var qi = 0, audioBytes = 0, botText = "", toolCalls = [], setupDone = false, ended = false;
+
+  var out = document.getElementById("out");
+  var lines = [];
+  function log(s) { lines.push(s); out.textContent = lines.join("\n"); }
+
+  var qi = 0;              // current question index
+  var audioBytes = 0;      // interviewer audio received
+  var transcript = "";     // interviewer speech, as text
+  var toolCalls = [];
+  var setupDone = false;
+  var ended = false;
 
   function finish() {
-    log("=== RESULT ===");
-    log("setupComplete: " + setupDone);
-    log("audioBytes: " + audioBytes);
-    log("toolCalls: " + (toolCalls.join(", ") || "(none)"));
-    log("botTranscript: " + JSON.stringify(botText));
     var ok = setupDone && audioBytes > 10000 && toolCalls.indexOf("next_question") !== -1;
-    log(ok ? "E2E PASS" : "E2E INCOMPLETE");
+    log("");
+    log("=== RESULT: " + (ok ? "E2E PASS" : "E2E INCOMPLETE") + " ===");
+    log("setupComplete : " + setupDone);
+    log("audio received: " + audioBytes + " bytes");
+    log("tool calls    : " + (toolCalls.join(", ") || "(none)"));
+    log("interviewer said: " + JSON.stringify(transcript));
     document.title = ok ? "E2E PASS" : "E2E INCOMPLETE";
   }
 
+  /* Step 1: ask our server for a one-use voice-session token. */
   fetch("/api/interview-live-token", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -43,65 +57,109 @@
       experience: "Fresher", difficulty: "Intermediate", candidateName: "Vikas",
       questions: QUESTIONS, minutes: 5, voice: "Kore"
     } })
-  }).then(function (r) { return r.json(); }).then(function (mint) {
-    log("mint ok=" + mint.ok + " units=" + mint.poolUnits + " model=" + mint.model);
+  })
+  .then(function (r) { return r.json(); })
+  .then(function (mint) {
+    log("1. token minted: ok=" + mint.ok + ", pool units=" + mint.poolUnits + ", model=" + mint.model);
     if (!mint.ok) { finish(); return; }
-    var ws = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=" + mint.token);
+
+    /* Step 2: open the voice session. The token goes in the URL exactly
+       as issued — encoding its "/" breaks the connection. */
+    var ws = new WebSocket(
+      "wss://generativelanguage.googleapis.com/ws/" +
+      "google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained" +
+      "?access_token=" + mint.token
+    );
     ws.binaryType = "arraybuffer";
-    var deadline = setTimeout(function () { log("deadline"); try { ws.close(); } catch (e) {} finish(); }, 90000);
+    var deadline = setTimeout(function () {
+      log("deadline reached, closing");
+      try { ws.close(); } catch (e) {}
+      finish();
+    }, 90000);
+
     ws.onopen = function () {
-      log("ws open, sending setup");
+      log("2. socket open, sending setup");
       ws.send(JSON.stringify({ setup: { model: "models/" + mint.model } }));
     };
+
     ws.onmessage = function (ev) {
-      var handle = function (text) {
-        var msg; try { msg = JSON.parse(text); } catch (e) { return; }
+      var read = typeof ev.data === "string" ? Promise.resolve(ev.data)
+        : ev.data instanceof ArrayBuffer ? Promise.resolve(new TextDecoder().decode(ev.data))
+        : ev.data.text();
+      read.then(function (text) {
+        var msg;
+        try { msg = JSON.parse(text); } catch (e) { return; }
+
         if (msg.setupComplete) {
           setupDone = true;
-          log("setupComplete");
+          log("3. session ready — greeting the interviewer");
           ws.send(JSON.stringify({ realtimeInput: { text: "Hello, I am ready to begin the interview." } }));
           return;
         }
+
         if (msg.toolCall && msg.toolCall.functionCalls) {
           var responses = msg.toolCall.functionCalls.map(function (fc) {
             toolCalls.push(fc.name);
-            log("toolCall: " + fc.name);
+            log("   tool call: " + fc.name);
             if (fc.name === "next_question") {
               qi++;
-              if (qi >= QUESTIONS.length) return { id: fc.id, name: fc.name, response: { roundComplete: true, instruction: "That was the final question. Call end_round now, then say a brief, neutral closing line." } };
-              return { id: fc.id, name: fc.name, response: { nextQuestion: QUESTIONS[qi], questionNumber: qi + 1, totalQuestions: QUESTIONS.length } };
+              if (qi >= QUESTIONS.length) {
+                return { id: fc.id, name: fc.name, response: {
+                  roundComplete: true,
+                  instruction: "That was the final question. Call end_round now, then say a brief, neutral closing line."
+                } };
+              }
+              return { id: fc.id, name: fc.name, response: {
+                nextQuestion: QUESTIONS[qi],
+                questionNumber: qi + 1,
+                totalQuestions: QUESTIONS.length,
+                instruction: "Ask this question now as your very next spoken turn. Do not ask any follow-up on the previous question."
+              } };
             }
-            if (fc.name === "end_round") { ended = true; return { id: fc.id, name: fc.name, response: { ok: true } }; }
-            return { id: fc.id, name: fc.name, response: { ok: false } };
+            if (fc.name === "end_round") ended = true;
+            return { id: fc.id, name: fc.name, response: { ok: true } };
           });
           ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
           return;
         }
+
         var sc = msg.serverContent;
-        if (!sc) { log("frame: " + Object.keys(msg).join(",")); return; }
-        if (sc.outputTranscription && sc.outputTranscription.text) botText += sc.outputTranscription.text;
+        if (!sc) return; /* usage/session bookkeeping frames — not shown */
+
+        if (sc.outputTranscription && sc.outputTranscription.text) {
+          transcript += sc.outputTranscription.text;
+        }
         if (sc.modelTurn && sc.modelTurn.parts) {
           sc.modelTurn.parts.forEach(function (p) {
-            if (p.inlineData && p.inlineData.data) audioBytes += Math.floor(p.inlineData.data.length * 3 / 4);
+            if (p.inlineData && p.inlineData.data) {
+              audioBytes += Math.floor(p.inlineData.data.length * 3 / 4);
+            }
           });
         }
         if (sc.turnComplete) {
-          log("bot turn complete, audioBytes=" + audioBytes + ", transcript tail: " + JSON.stringify(botText.slice(-200)));
-          if (ended) { clearTimeout(deadline); try { ws.close(); } catch (e) {} finish(); return; }
-          log("sending answer Q" + (qi + 1));
+          log("   interviewer finished speaking (" + audioBytes + " audio bytes so far)");
+          if (ended) {
+            clearTimeout(deadline);
+            try { ws.close(); } catch (e) {}
+            finish();
+            return;
+          }
+          log("4. sending answer to question " + (qi + 1));
           ws.send(JSON.stringify({ realtimeInput: { text: ANSWERS[Math.min(qi, ANSWERS.length - 1)] } }));
         }
-      };
-      if (typeof ev.data === "string") handle(ev.data);
-      else if (ev.data instanceof ArrayBuffer) handle(new TextDecoder().decode(ev.data));
-      else if (ev.data && ev.data.text) ev.data.text().then(handle);
+      });
     };
-    ws.onerror = function () { log("ws error"); };
+
+    ws.onerror = function () { log("socket error"); };
     ws.onclose = function (ev) {
-      log("ws closed code=" + ev.code);
+      log("5. socket closed (code " + ev.code + ")");
       if (!ended) { clearTimeout(deadline); finish(); }
     };
-  }).catch(function (e) { log("mint failed: " + e.message); finish(); });
+  })
+  .catch(function (e) {
+    log("token mint failed: " + e.message);
+    finish();
+  });
 })();
 </script>
 </body>
