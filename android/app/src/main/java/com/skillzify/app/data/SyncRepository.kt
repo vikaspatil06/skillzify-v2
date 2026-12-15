@@ -476,7 +476,7 @@ class SyncRepository(private val store: Store) {
         is included only when a merged record exists. */
     private fun payloadOf(m: MergedState, now: Long, includeProfile: Boolean): Map<String, Any?> {
         val payload = mutableMapOf<String, Any?>(
-            "progress" to mapOf(
+            "progress" to mutableMapOf<String, Any>(
                 "lessons" to m.progress.lessons.associateWith { true },
                 "xp" to m.progress.xp,
                 "xpBase" to m.progress.ledger.base,
@@ -485,7 +485,10 @@ class SyncRepository(private val store: Store) {
                 "streakLast" to (m.progress.streakLast ?: ""),
                 "doneAt" to m.progress.doneAt,
                 "updatedAt" to now
-            ),
+            ).apply {
+                // A merge with an empty map could erase concurrent awards.
+                if (m.progress.ledger.log.isNotEmpty()) put("xpLog", m.progress.ledger.log)
+            },
             "exercises" to mapOf(
                 "attempts" to m.attempts.mapValues { (_, a) -> attemptMap(a) },
                 "updatedAt" to now
@@ -493,11 +496,6 @@ class SyncRepository(private val store: Store) {
             "paths" to pathsMap(m.paths, now),
             "counters" to countersMap(m.counters)
         )
-        // Never replace a concurrently populated Firestore map with an empty map.
-        if (m.progress.ledger.log.isNotEmpty()) {
-            val progress = (payload["progress"] as Map<*, *>).entries.associate { it.key.toString() to it.value }
-            payload["progress"] = progress + ("xpLog" to m.progress.ledger.log)
-        }
         if (includeProfile) {
             payload["profile"] = mapOf(
                 "name" to m.finalName, "bio" to m.finalBio, "updatedAt" to m.finalTs

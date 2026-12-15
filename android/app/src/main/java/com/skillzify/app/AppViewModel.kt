@@ -67,6 +67,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
        ~1MB of JSON after the v1.3 content port — parsing it on the main
        thread was the startup hitch. Screens are unreachable until the
        App-level gate sees catalogLoaded, so lateinit is safe here. */
+    var referenceDetails: Map<String, com.skillzify.app.data.ReferenceDetail> = emptyMap()
+        private set
     lateinit var catalog: Catalog; private set
     lateinit var achievementDefs: List<AchievementDef>; private set
     lateinit var snippets: List<Snippet>; private set
@@ -205,6 +207,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.backfillReviews(doneIds)
         xp = store.getXp()
         streak = store.getStreak()
+        refreshEnrollments()
         // Backfill (web learn.js/paths.js page-load checks): a section
         // or path completed on another device pays its one-time bonus
         // here, once, when the merged state lands.
@@ -217,7 +220,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // device — re-read it so the Compiler tab shows the merge.
         workspaceFiles = store.workspaceFiles()
         if (::exercises.isInitialized) exerciseAttempts = exercises.associate { it.id to store.getAttempt(it.id) }
-        refreshEnrollments()
         mirrorProgressAsync()
     }
 
@@ -254,6 +256,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val ach = loaded.achievements
             val sn = loaded.snippets
             val ex = loaded.exercises
+            val details = runCatching { com.skillzify.app.data.loadReferenceDetails(app) }.getOrDefault(emptyMap())
             val rf = loaded.reference
             val pa = loaded.paths
             val pr = loaded.projects
@@ -263,6 +266,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // Concept Map / Passport don't re-filter all 250 lessons
                 // on every recomposition (performance pass).
                 lessonsBySection = c.lessons.groupBy { it.section }
+                referenceDetails = details
                 reference = rf; paths = pa; projects = pr
                 exerciseAttempts = ex.associate { it.id to store.getAttempt(it.id) }
                 refreshEnrollments()
@@ -657,8 +661,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // (lesson steps done, exercise steps solved) — web checkPathBonuses
         // semantics over the built-in path catalog.
         val pathDone = if (::paths.isInitialized) {
-            paths.any { p ->
-                p.steps.isNotEmpty() && p.steps.all { s ->
+            allPaths.any { p ->
+                (!p.id.startsWith("custom-") || isEnrolled(p.id)) &&
+                    p.steps.isNotEmpty() && p.steps.all { s ->
                     when (s.type) {
                         "lesson" -> isDone(s.ref)
                         "ex" -> getAttempt(s.ref).solved

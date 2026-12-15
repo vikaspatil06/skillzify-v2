@@ -335,9 +335,26 @@ fun ReferenceScreen(vm: AppViewModel, nav: NavController) {
                         if (open) {
                             Spacer(Modifier.height(6.dp))
                             Text(r.desc, fontSize = 13.sp, lineHeight = 20.sp)
+                            val detail = vm.referenceDetails[r.name]
+                            detail?.params?.forEach { Text("• $it", fontSize = 13.sp) }
+                            if (detail != null && detail.returns.isNotBlank()) {
+                                Text("Returns: ${detail.returns}", fontSize = 13.sp)
+                            }
+                            if (detail != null && detail.pitfalls.isNotBlank()) {
+                                Text("Watch out: ${detail.pitfalls}", fontSize = 13.sp, color = TextMuted)
+                            }
+                            if (detail != null && vm.lessonIndex(detail.lesson) >= 0) {
+                                OutlinedButton(onClick = { nav.navigate("lesson/${detail.lesson}") }) {
+                                    Text("Related lesson · ${detail.level}")
+                                }
+                            }
                             if (r.example.isNotBlank()) {
                                 Spacer(Modifier.height(6.dp))
                                 CodeBlock(r.example)
+                                if (detail != null && detail.output.isNotBlank()) {
+                                    Text("Example output", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                    CodeBlock(detail.output)
+                                }
                                 Spacer(Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(

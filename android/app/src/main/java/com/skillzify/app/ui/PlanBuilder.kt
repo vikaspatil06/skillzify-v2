@@ -35,9 +35,13 @@ fun PlanBuilder(vm: AppViewModel, nav: NavController) {
                 val uid = vm.firebaseUser.value?.uid
                 scope.launch {
                     try {
-                        val prompt = "GOAL: " + goal.trim() + "\n\nLESSONS:\n" +
-                            lessons.values.joinToString("\n") { it.id + " — " + it.title } +
-                            "\n\nPROJECTS:\n" + vm.projects.joinToString("\n") { it.title }
+                        // Keep every allowed lesson ID and project inside the API's 8,000 character cap.
+                        val header = "GOAL: " + goal.trim() + "\n\nLESSONS:\n"
+                        val footer = "\n\nPROJECTS:\n" + vm.projects.joinToString("\n") { it.title }
+                        val budget = (8000 - header.length - footer.length) / lessons.size.coerceAtLeast(1)
+                        val prompt = header + lessons.values.joinToString("\n") {
+                            it.id + " " + it.title.take((budget - it.id.length - 2).coerceAtLeast(0))
+                        } + footer
                         val result = AiRepository.askJson(code = prompt, mode = "path")
                         val data = result.getOrNull()
                         if (data == null) {

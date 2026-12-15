@@ -2115,9 +2115,9 @@
         "prompt": "What will this print?",
         "code": "print(\"  9 \".strip())",
         "options": [
-          "  9 ",
-          " 9",
-          "9 ",
+          "␣␣9␣",
+          "␣9",
+          "9␣",
           "9"
         ],
         "answer": 3,
@@ -5186,9 +5186,9 @@
         "prompt": "What will this print?",
         "code": "score = 9.5\nprint(f\"Score: {score:>6.1f}\")",
         "options": [
-          "Score:    9.5",
-          "Score: 9.5",
-          "Score: 9.50",
+          "Score:␣␣␣␣9.5",
+          "Score:␣9.5",
+          "Score:␣9.50",
           "Error"
         ],
         "answer": 0,
@@ -15188,8 +15188,8 @@
         "prompt": "What will this print?",
         "code": "from flask import Flask, request\napp = Flask(__name__)\n@app.route(\"/signup\", methods=[\"POST\"])\ndef signup():\n    name = request.form.get(\"name\", \"\").strip()\n    if not name:\n        return \"Name is required\", 400\n    return \"Welcome, \" + name\nprint(app.test_client().post(\"/signup\", data={\"name\": \" Bo \"}).data.decode())",
         "options": [
-          "Welcome, Bo",
-          "Welcome,  Bo ",
+          "Welcome,␣Bo",
+          "Welcome,␣␣Bo␣",
           "Name is required",
           "Error"
         ],

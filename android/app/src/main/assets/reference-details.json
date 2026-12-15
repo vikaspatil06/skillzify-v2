@@ -1,0 +1,1290 @@
+{
+  "print()": {
+    "params": [
+      "*objects — the values to print, converted to strings",
+      "sep — string placed between values (default ' ')",
+      "end — string printed after the last value (default a newline)"
+    ],
+    "returns": "",
+    "pitfalls": "print() shows output but returns None, so assigning its result gives None.",
+    "out": "Hello, world!\na-b-c",
+    "lesson": "b1",
+    "level": "beginner"
+  },
+  "input()": {
+    "params": [
+      "prompt — text shown to the user before reading (optional)"
+    ],
+    "returns": "The line the user typed, always as a string.",
+    "pitfalls": "It returns a string even for numbers, so use int(input()) before doing maths with it.",
+    "out": "",
+    "lesson": "b18",
+    "level": "beginner"
+  },
+  "len()": {
+    "params": [
+      "obj — a string, list, tuple, dict, set, or any sized object"
+    ],
+    "returns": "The number of items (or characters) in obj.",
+    "pitfalls": "Calling len() on a number raises TypeError — it only works on collections.",
+    "out": "6\n3",
+    "lesson": "b6",
+    "level": "beginner"
+  },
+  "type()": {
+    "params": [
+      "obj — any value"
+    ],
+    "returns": "The type object of obj, e.g. <class 'int'>.",
+    "pitfalls": "type(x) == int works, but isinstance() is the better check when subclasses are involved.",
+    "out": "<class 'float'>\n<class 'str'>",
+    "lesson": "b2",
+    "level": "beginner"
+  },
+  "range()": {
+    "params": [
+      "stop — the end value, never included",
+      "start — the first value (default 0)",
+      "step — the gap between values (default 1, may be negative)"
+    ],
+    "returns": "A range object (a lazy sequence of numbers); wrap it in list() to see it.",
+    "pitfalls": "range(5) gives 0–4, not 0–5 — the stop value is never included.",
+    "out": "[0, 1, 2, 3, 4]\n[2, 5, 8]",
+    "lesson": "b5",
+    "level": "beginner"
+  },
+  "enumerate()": {
+    "params": [
+      "iterable — the sequence to loop over",
+      "start — the number the index begins at (default 0)"
+    ],
+    "returns": "An enumerate object yielding (index, item) pairs.",
+    "pitfalls": "Forgetting to unpack both values — 'for i in enumerate(x)' gives tuples, not plain items.",
+    "out": "0 a\n1 b",
+    "lesson": "i15",
+    "level": "beginner"
+  },
+  "zip()": {
+    "params": [
+      "*iterables — two or more sequences to pair up"
+    ],
+    "returns": "A zip object yielding tuples; it stops at the shortest input.",
+    "pitfalls": "It silently drops the extra items of the longer iterable — nothing warns you.",
+    "out": "A 20\nB 21",
+    "lesson": "i15",
+    "level": "beginner"
+  },
+  "sorted()": {
+    "params": [
+      "iterable — the sequence to sort",
+      "reverse — set True to sort descending (default False)",
+      "key — a function that computes the sort value for each item (optional)"
+    ],
+    "returns": "A new sorted list; the original is left unchanged.",
+    "pitfalls": "Mixing types like [1, 'a'] raises TypeError — sorted() cannot compare different types.",
+    "out": "[1, 2, 3]\n['a', 'b', 'c']",
+    "lesson": "i17",
+    "level": "beginner"
+  },
+  "sum() / min() / max()": {
+    "params": [
+      "it — the iterable to scan",
+      "start — a value added to the total by sum() (default 0)"
+    ],
+    "returns": "The total (sum), or the smallest / largest item (min, max).",
+    "pitfalls": "sum() on an empty list returns 0, but min() and max() on an empty iterable raise ValueError.",
+    "out": "6\n'c'",
+    "lesson": "b11",
+    "level": "beginner"
+  },
+  "abs() / round() / pow()": {
+    "params": [
+      "x — the number to work on",
+      "n — digits after the decimal point for round() (optional)",
+      "y — the exponent for pow(x, y)"
+    ],
+    "returns": "The absolute value, the rounded value, or x raised to the power y.",
+    "pitfalls": "round() uses banker's rounding on .5 cases — round(2.5) is 2, not 3.",
+    "out": "7\n3.14\n1024",
+    "lesson": "b11",
+    "level": "beginner"
+  },
+  "int() / float() / str() / bool()": {
+    "params": [
+      "x — the value to convert"
+    ],
+    "returns": "The value converted to int, float, str, or bool.",
+    "pitfalls": "int('3.5') raises ValueError — convert via float('3.5') first if the text has a decimal point.",
+    "out": "50\n'3.14'\nFalse",
+    "lesson": "b18",
+    "level": "beginner"
+  },
+  "list() / dict() / set() / tuple()": {
+    "params": [
+      "it — an iterable to convert (optional for dict())"
+    ],
+    "returns": "A new list, dict, set, or tuple built from the input.",
+    "pitfalls": "set() drops duplicates and forgets the order — do not use it when order matters.",
+    "out": "['a', 'b', 'c']\n{1, 2}",
+    "lesson": "b6",
+    "level": "beginner"
+  },
+  "upper() / lower()": {
+    "params": [],
+    "returns": "A new string with all letters changed to upper/lower case.",
+    "pitfalls": "Strings are immutable — upper() returns a new string; the original is unchanged unless you assign the result.",
+    "out": "'HELLO'\n'hi'",
+    "lesson": "b12",
+    "level": "beginner"
+  },
+  "strip()": {
+    "params": [
+      "chars (optional) — the set of characters to remove; defaults to whitespace"
+    ],
+    "returns": "A new string with the leading and trailing characters removed.",
+    "pitfalls": "strip() removes any of the given characters, not the whole substring — 'ababa'.strip('ab') returns ''.",
+    "out": "'hi'",
+    "lesson": "b12",
+    "level": "beginner"
+  },
+  "split() / join()": {
+    "params": [
+      "sep — the separator to split on, or to place between items when joining",
+      "maxsplit (optional, split only) — stops splitting after this many splits"
+    ],
+    "returns": "split() returns a list of substrings; join() returns one string.",
+    "pitfalls": "join() is called ON the separator, not the list — ', '.join(items), not items.join(', ').",
+    "out": "['a', 'b', 'c']\n'a-b'",
+    "lesson": "b12",
+    "level": "beginner"
+  },
+  "replace()": {
+    "params": [
+      "old — the substring to find",
+      "new — the replacement text",
+      "count (optional) — replace only the first count occurrences"
+    ],
+    "returns": "A new string with the replacements made.",
+    "pitfalls": "replace() returns a new string — the original is unchanged unless you assign the result.",
+    "out": "'heLLo'",
+    "lesson": "b12",
+    "level": "beginner"
+  },
+  "find()": {
+    "params": [
+      "sub — the substring to search for",
+      "start / end (optional) — only search within s[start:end]"
+    ],
+    "returns": "The index of the first match, or -1 when the substring is absent.",
+    "pitfalls": "find() returns -1 when missing — don't test it with `if s.find(x):` because index 0 is falsy too.",
+    "out": "2\nTrue",
+    "lesson": "b12",
+    "level": "beginner"
+  },
+  "startswith() / endswith()": {
+    "params": [
+      "prefix / suffix — the string (or tuple of strings) to test for",
+      "start / end (optional) — only check within s[start:end]"
+    ],
+    "returns": "True when the string starts/ends with the given text, else False.",
+    "pitfalls": "To test several prefixes at once, pass a tuple — s.startswith(('http://', 'https://')) — not multiple arguments.",
+    "out": "True",
+    "lesson": "b12",
+    "level": "beginner"
+  },
+  "append() / extend()": {
+    "params": [
+      "x — the single item to add (append)",
+      "iterable — every item is added one by one (extend)"
+    ],
+    "returns": "",
+    "pitfalls": "append() adds the whole object as ONE item — a.append([4, 5]) gives a nested [[4, 5]]; use extend() to add the items.",
+    "out": "",
+    "lesson": "b14",
+    "level": "beginner"
+  },
+  "insert() / remove() / pop()": {
+    "params": [
+      "i — the index to insert at or pop from",
+      "x — the item to insert, or the value to remove"
+    ],
+    "returns": "pop() returns the removed item; insert() and remove() return None.",
+    "pitfalls": "remove() deletes only the FIRST matching value and raises ValueError if the value isn't there — check with `in` first.",
+    "out": "3",
+    "lesson": "b14",
+    "level": "beginner"
+  },
+  "sort() / reverse()": {
+    "params": [
+      "key (optional, sort only) — a function computing the sort value for each item",
+      "reverse (optional, sort only) — True sorts descending"
+    ],
+    "returns": "",
+    "pitfalls": "sort() returns None — a = [3, 1].sort() leaves a as None; use sorted() when you need the result.",
+    "out": "",
+    "lesson": "b14",
+    "level": "beginner"
+  },
+  "index() / count()": {
+    "params": [
+      "x — the value to look for",
+      "start / stop (optional, index only) — search only within lst[start:stop]"
+    ],
+    "returns": "index() returns the position of the first match; count() returns how many times x appears.",
+    "pitfalls": "index() raises ValueError when the value is missing — use `x in lst` first, or catch the error.",
+    "out": "2",
+    "lesson": "b14",
+    "level": "beginner"
+  },
+  "get()": {
+    "params": [
+      "key — the key to look up",
+      "default (optional) — returned when the key is missing; defaults to None"
+    ],
+    "returns": "The value for key, or default when the key is missing.",
+    "pitfalls": "get() never inserts the key — after d.get('x', 0), 'x' is still not in d; use setdefault() when you want it added.",
+    "out": "0",
+    "lesson": "b16",
+    "level": "beginner"
+  },
+  "keys() / values() / items()": {
+    "params": [],
+    "returns": "A live view of the dict's keys, values, or (key, value) pairs.",
+    "pitfalls": "Views update when the dict changes — take list(d.keys()) if you need a snapshot before editing the dict in a loop.",
+    "out": "a 1",
+    "lesson": "b16",
+    "level": "beginner"
+  },
+  "update()": {
+    "params": [
+      "other — a dict (or iterable of key-value pairs) whose entries are merged in"
+    ],
+    "returns": "",
+    "pitfalls": "update() overwrites silently — d.update({'a': 9}) replaces the old d['a'] with no warning.",
+    "out": "",
+    "lesson": "b16",
+    "level": "beginner"
+  },
+  "if / elif / else": {
+    "params": [
+      "cond — an expression tested for truthiness"
+    ],
+    "returns": "",
+    "pitfalls": "Using = (assignment) instead of == (comparison) in the condition is a SyntaxError.",
+    "out": "medium",
+    "lesson": "b4",
+    "level": "beginner"
+  },
+  "for": {
+    "params": [
+      "item — a name bound to each element in turn",
+      "iterable — the sequence being looped over"
+    ],
+    "returns": "",
+    "pitfalls": "Changing the size of a list while looping over it skips items — loop over a copy instead.",
+    "out": "a\nb\nc",
+    "lesson": "b5",
+    "level": "beginner"
+  },
+  "while": {
+    "params": [
+      "cond — the condition checked before every round"
+    ],
+    "returns": "",
+    "pitfalls": "Forgetting to update the loop variable inside the body makes an infinite loop.",
+    "out": "3\n2\n1",
+    "lesson": "b5",
+    "level": "beginner"
+  },
+  "def / return": {
+    "params": [
+      "params — names listed in the def line, filled by the caller"
+    ],
+    "returns": "Whatever follows return; None if the function ends without one.",
+    "pitfalls": "A function without return gives back None — printing it shows None, not the computed value.",
+    "out": "25",
+    "lesson": "i1",
+    "level": "beginner"
+  },
+  "try / except": {
+    "params": [
+      "Error — the exception type to catch (optional; a bare except catches everything)"
+    ],
+    "returns": "",
+    "pitfalls": "A bare except: hides real bugs — always name the error you expect.",
+    "out": "not a number",
+    "lesson": "b8",
+    "level": "beginner"
+  },
+  "with (files)": {
+    "params": [
+      "path — the file to open",
+      "f — the name the opened file is bound to"
+    ],
+    "returns": "",
+    "pitfalls": "Opening a file without with and forgetting close() can lose buffered writes — with closes it for you.",
+    "out": "",
+    "lesson": "b8",
+    "level": "beginner"
+  },
+  "lambda": {
+    "params": [
+      "params — names the lambda accepts (optional)",
+      "expression — a single expression whose value is returned"
+    ],
+    "returns": "A small function object that returns the expression's value when called.",
+    "pitfalls": "A lambda can only hold one expression — no statements and no assignments inside it.",
+    "out": "['a', 'bb']",
+    "lesson": "i12",
+    "level": "beginner"
+  },
+  "list comprehension": {
+    "params": [
+      "expr — the value built for each item",
+      "x — the loop variable",
+      "it — the iterable being looped over",
+      "cond — an optional filter; only items passing it are kept"
+    ],
+    "returns": "A new list built from the comprehension.",
+    "pitfalls": "Forgetting the brackets gives a generator, not a list — [x for x in ...] and (x for x in ...) behave very differently.",
+    "out": "[0, 4, 16]",
+    "lesson": "b6",
+    "level": "beginner"
+  },
+  "add() / discard() / remove()": {
+    "params": [
+      "x — the item to add or drop"
+    ],
+    "returns": "",
+    "pitfalls": "remove() raises KeyError when the item isn't there; discard() stays silent — use discard() when you're not sure.",
+    "out": "[3]",
+    "lesson": "b7",
+    "level": "beginner"
+  },
+  "union | / intersection & / difference -": {
+    "params": [
+      "other — the other set to combine with"
+    ],
+    "returns": "A NEW set — the union, the shared items, or a minus b's items.",
+    "pitfalls": "a | b returns a new set and leaves a unchanged — use a |= b or a.update(b) to change a in place.",
+    "out": "[1, 2, 3, 4] [3] [1, 2]",
+    "lesson": "b17",
+    "level": "beginner"
+  },
+  "issubset() / issuperset()": {
+    "params": [
+      "other — the set to compare against (any iterable works)"
+    ],
+    "returns": "True when every item of a is in b (subset), or a holds every item of b (superset).",
+    "pitfalls": "Every set is a subset of itself — {1}.issubset({1}) is True, which surprises people expecting a strict subset.",
+    "out": "True True",
+    "lesson": "b17",
+    "level": "beginner"
+  },
+  "set comprehension / frozenset()": {
+    "params": [
+      "iterable — the values to build the set from"
+    ],
+    "returns": "A new set (comprehension) or an immutable frozenset.",
+    "pitfalls": "A frozenset has no add() or remove() — any change attempt raises AttributeError; build a new one instead.",
+    "out": "[0, 1, 4, 9]\nfrozenset({1, 2})",
+    "lesson": "i16",
+    "level": "beginner"
+  },
+  "pop() / clear()": {
+    "params": [],
+    "returns": "pop() returns one removed item; clear() returns None and empties the set.",
+    "pitfalls": "set.pop() removes an ARBITRARY item — never assume which one; sort the set first if order matters.",
+    "out": "7\nset()",
+    "lesson": "b7",
+    "level": "beginner"
+  },
+  "symmetric_difference ^": {
+    "params": [
+      "other — the second set"
+    ],
+    "returns": "A new set with items that are in exactly one of the two sets.",
+    "pitfalls": "Don't confuse ^ with | — ^ drops the items both sets share, | keeps them.",
+    "out": "[1, 2, 4]",
+    "lesson": "b17",
+    "level": "beginner"
+  },
+  "dedup with set()": {
+    "params": [
+      "iterable — the list (or any iterable) to remove duplicates from"
+    ],
+    "returns": "A set with each distinct item once — order is NOT preserved.",
+    "pitfalls": "set() loses the original order — use dict.fromkeys(items) or sorted(set(items)) when order matters.",
+    "out": "[1, 2, 3]",
+    "lesson": "b7",
+    "level": "beginner"
+  },
+  "set.update()": {
+    "params": [
+      "iterable — every item is added to the set (you can pass several iterables)"
+    ],
+    "returns": "",
+    "pitfalls": "update() adds the ITEMS of the iterable — s.update('ab') adds 'a' and 'b', not the string 'ab'.",
+    "out": "[1, 2, 3, 4]",
+    "lesson": "b7",
+    "level": "beginner"
+  },
+  "creating & packing": {
+    "params": [],
+    "returns": "A tuple holding the values, in order.",
+    "pitfalls": "It's the commas that make a tuple, not the parentheses — (5) is just the number 5, while (5,) is a one-item tuple.",
+    "out": "(1, 'a', True) tuple",
+    "lesson": "b6",
+    "level": "beginner"
+  },
+  "unpacking / starred *": {
+    "params": [],
+    "returns": "The tuple's items assigned to names; *rest collects the leftovers as a list.",
+    "pitfalls": "The names must match the item count — a, b = (1, 2, 3) raises ValueError; use *rest to soak up extras.",
+    "out": "1 2 [3, 4]",
+    "lesson": "b15",
+    "level": "beginner"
+  },
+  "tuple count() / index()": {
+    "params": [
+      "x — the value to count or locate",
+      "start / stop (optional, index only) — search only within t[start:stop]"
+    ],
+    "returns": "count() returns how many times x appears; index() returns the first position.",
+    "pitfalls": "index() raises ValueError when the value isn't in the tuple — test with `in` first.",
+    "out": "2 1",
+    "lesson": "b15",
+    "level": "beginner"
+  },
+  "namedtuple": {
+    "params": [
+      "typename — the name of the new tuple class",
+      "field_names — the field names, as a space-separated string or a list"
+    ],
+    "returns": "A new tuple subclass whose items are also reachable by name (p.x).",
+    "pitfalls": "namedtuple fields are still read-only — p.x = 5 raises AttributeError, just like a plain tuple.",
+    "out": "3",
+    "lesson": "b15",
+    "level": "beginner"
+  },
+  "immutability (tuple vs list)": {
+    "params": [],
+    "returns": "",
+    "pitfalls": "A tuple holding a list can still change through the list — t = ([1], 2); t[0].append(9) works because only the tuple itself is frozen.",
+    "out": "ok",
+    "lesson": "b15",
+    "level": "beginner"
+  },
+  "pop() / popitem()": {
+    "params": [
+      "key — the key to remove and return (pop)",
+      "default (optional, pop only) — returned instead of raising KeyError when the key is missing"
+    ],
+    "returns": "pop() returns the removed value; popitem() returns the removed (key, value) pair.",
+    "pitfalls": "popitem() removes the LAST-inserted pair in modern Python — don't assume it's random, and don't assume it's first.",
+    "out": "1 ('b', 2)",
+    "lesson": "b16",
+    "level": "beginner"
+  },
+  "setdefault()": {
+    "params": [
+      "key — the key to get or insert",
+      "default (optional) — the value inserted when the key is missing; defaults to None"
+    ],
+    "returns": "The existing value for key, or the default it just inserted.",
+    "pitfalls": "The default is evaluated even when the key exists — d.setdefault('k', expensive()) always calls expensive().",
+    "out": "0\n{'x': 1}",
+    "lesson": "b16",
+    "level": "beginner"
+  },
+  "fromkeys()": {
+    "params": [
+      "iterable — the keys for the new dict",
+      "value (optional) — the starting value for every key; defaults to None"
+    ],
+    "returns": "A new dict with every key mapped to value.",
+    "pitfalls": "All keys share the SAME value object — dict.fromkeys(['a', 'b'], []) gives two keys pointing at one shared list.",
+    "out": "{'a': 0, 'b': 0}",
+    "lesson": "b16",
+    "level": "beginner"
+  },
+  "clear() / copy()": {
+    "params": [],
+    "returns": "clear() returns None; copy() returns a new dict with the same key-value pairs.",
+    "pitfalls": "copy() is shallow — nested dicts are still shared, so changing d['inner']['x'] changes the copy too; use copy.deepcopy() for a full clone.",
+    "out": "{'a': 1} {}",
+    "lesson": "i18",
+    "level": "beginner"
+  },
+  "dict merge (|)": {
+    "params": [
+      "other — the dict merged in on the right of | (its values win on clashes)"
+    ],
+    "returns": "A NEW dict with both dicts' entries; the right side wins on shared keys. The originals are untouched.",
+    "pitfalls": "d1 | d2 creates a new dict — it does NOT change d1; use d1 |= d2 or d1.update(d2) to merge in place.",
+    "out": "{'a': 97, 'b': 98}\n{'a': 2, 'b': 3}",
+    "lesson": "b16",
+    "level": "beginner"
+  },
+  "open() / read()": {
+    "params": [
+      "path — the file to open",
+      "mode — 'r' for reading, the default"
+    ],
+    "returns": "read() returns the file's whole contents as one string.",
+    "pitfalls": "Forgetting f.close() leaves the file locked on some systems — use with open(...) instead.",
+    "out": "12\nline1\nline2",
+    "lesson": "i6",
+    "level": "intermediate"
+  },
+  "write mode + writelines()": {
+    "params": [
+      "path — the file to open",
+      "lines — a list of strings to write"
+    ],
+    "returns": "writelines() returns None; it writes the strings into the file.",
+    "pitfalls": "writelines() does not add newlines for you — each string must already end with \\n.",
+    "out": "a\nb\nc",
+    "lesson": "i6",
+    "level": "intermediate"
+  },
+  "pathlib read_text() / write_text()": {
+    "params": [
+      "p — the Path to the file",
+      "s — the text to write"
+    ],
+    "returns": "read_text() returns the file's contents as a string; write_text() returns the number of characters written.",
+    "pitfalls": "read_text() on a missing file raises FileNotFoundError — check p.exists() first if the file may not exist.",
+    "out": "8\nhi there",
+    "lesson": "i24",
+    "level": "intermediate"
+  },
+  "append mode ('a')": {
+    "params": [
+      "path — the file to open"
+    ],
+    "returns": "A file object positioned at the end, ready for writing.",
+    "pitfalls": "Opening with 'a' never erases the file — use 'w' when you want a fresh start.",
+    "out": "4\n4\none\ntwo",
+    "lesson": "i6",
+    "level": "intermediate"
+  },
+  "tell() / seek()": {
+    "params": [
+      "n — the byte position seek() jumps to (0 = the start)"
+    ],
+    "returns": "tell() returns the current byte position; seek() returns the new position.",
+    "pitfalls": "In text mode, seek() works in bytes, not characters — with multi-byte text the positions can surprise you.",
+    "out": "6\n6\n0\nabc",
+    "lesson": "i9",
+    "level": "intermediate"
+  },
+  "encoding='utf-8'": {
+    "params": [
+      "encoding — the text encoding, e.g. 'utf-8'"
+    ],
+    "returns": "A file object that reads and writes text using the given encoding.",
+    "pitfalls": "The default encoding depends on the machine — omitting it makes the same code behave differently on Windows and Linux.",
+    "out": "6\ncafé ✓",
+    "lesson": "i9",
+    "level": "intermediate"
+  },
+  "csv.reader()": {
+    "params": [
+      "file — an open file object (usually opened with newline='')"
+    ],
+    "returns": "An iterator yielding each row as a list of strings.",
+    "pitfalls": "Opening the CSV without newline='' can produce blank rows on Windows.",
+    "out": "24\n['name', 'age']\n['Asha', '20']\n['Dev', '21']",
+    "lesson": "i22",
+    "level": "intermediate"
+  },
+  "try / except / else / finally": {
+    "params": [],
+    "returns": "",
+    "pitfalls": "A bare except: catches everything, including KeyboardInterrupt — always name the error you expect.",
+    "out": "ok: 5.0\ndone",
+    "lesson": "i21",
+    "level": "intermediate"
+  },
+  "except ... as e": {
+    "params": [
+      "e — the caught exception object, holding the error message"
+    ],
+    "returns": "",
+    "pitfalls": "The name after as only exists inside the except block — using it later raises NameError.",
+    "out": "bad: invalid literal for int() with base 10: 'abc'",
+    "lesson": "i3",
+    "level": "intermediate"
+  },
+  "raise": {
+    "params": [
+      "msg — the message carried by the raised error"
+    ],
+    "returns": "",
+    "pitfalls": "Raising a bare Exception is vague — raise a specific type like ValueError so callers know what went wrong.",
+    "out": "5",
+    "lesson": "i20",
+    "level": "intermediate"
+  },
+  "Custom exception class": {
+    "params": [
+      "Exception — the base class your error inherits from"
+    ],
+    "returns": "",
+    "pitfalls": "Forgetting to inherit from Exception makes a class that can't be raised or caught as an error.",
+    "out": "caught: tiny!",
+    "lesson": "i19",
+    "level": "intermediate"
+  },
+  "Catching ValueError": {
+    "params": [],
+    "returns": "",
+    "pitfalls": "Catching ValueError around a whole block can hide bugs — keep the try block as small as possible.",
+    "out": "42 -1",
+    "lesson": "i3",
+    "level": "intermediate"
+  },
+  "except (A, B)": {
+    "params": [
+      "A, B — the exception types to catch, grouped in a tuple"
+    ],
+    "returns": "",
+    "pitfalls": "Writing except A, B without parentheses is a SyntaxError in Python 3.",
+    "out": "7\nbad input\nbad input",
+    "lesson": "i8",
+    "level": "intermediate"
+  },
+  "else clause": {
+    "params": [],
+    "returns": "",
+    "pitfalls": "Code that can fail belongs in try, not in else — else is only for code that runs after success.",
+    "out": "parsed: 42",
+    "lesson": "i21",
+    "level": "intermediate"
+  },
+  "finally": {
+    "params": [],
+    "returns": "",
+    "pitfalls": "A return inside finally overrides a return in try — avoid returning from finally.",
+    "out": "cleanup runs\nearly",
+    "lesson": "i21",
+    "level": "intermediate"
+  },
+  "import / from": {
+    "params": [
+      "x — the module name to load",
+      "y — the specific name(s) to bring in with from-import"
+    ],
+    "returns": "",
+    "pitfalls": "from math import * pollutes your namespace and can silently overwrite your own names — import only the names you need.",
+    "out": "True 1",
+    "lesson": "b10",
+    "level": "beginner"
+  },
+  "break / continue / pass": {
+    "params": [],
+    "returns": "",
+    "pitfalls": "break only exits the innermost loop — in nested loops it will not stop the outer one.",
+    "out": "0\n2",
+    "lesson": "b5",
+    "level": "beginner"
+  },
+  "assert": {
+    "params": [
+      "cond — the condition that must be True",
+      "msg — the message shown when it fails (optional)"
+    ],
+    "returns": "",
+    "pitfalls": "assert is for catching programmer errors, not user errors — Python can strip asserts with the -O flag, so never validate input with them.",
+    "out": "21",
+    "lesson": "b8",
+    "level": "beginner"
+  },
+  "global / nonlocal": {
+    "params": [
+      "name — the variable to rebind in the outer scope"
+    ],
+    "returns": "",
+    "pitfalls": "Reading a global inside a function is fine, but assigning to it without global creates a new local instead — a classic UnboundLocalError trap.",
+    "out": "2",
+    "lesson": "b10",
+    "level": "beginner"
+  },
+  "f-strings": {
+    "params": [],
+    "returns": "A string with each {expression} replaced by its value.",
+    "pitfalls": "Braces in an f-string must be doubled to appear literally — f\"{{x}}\" prints {x}.",
+    "out": "Hi Ada!",
+    "lesson": "b3",
+    "level": "intermediate"
+  },
+  "f-string format spec": {
+    "params": [],
+    "returns": "A string with the value formatted to the given precision, width or alignment.",
+    "pitfalls": "Rounding in format specs uses banker's rounding — f\"{2.5:.0f}\" gives '2', not '3'.",
+    "out": "3.14\n|    42|",
+    "lesson": "b3",
+    "level": "intermediate"
+  },
+  "str.format()": {
+    "params": [
+      "*args — values for the {} placeholders, in order",
+      "**kwargs — values for {name} placeholders"
+    ],
+    "returns": "A new string with every placeholder replaced.",
+    "pitfalls": "Mixing automatic {} and numbered {0} placeholders in one string raises ValueError.",
+    "out": "'2 + 3 = 5'",
+    "lesson": "b3",
+    "level": "intermediate"
+  },
+  "% formatting": {
+    "params": [
+      "values — a single value, or a tuple of values for several % placeholders"
+    ],
+    "returns": "A new string with each % code replaced by a formatted value.",
+    "pitfalls": "With two or more placeholders the values must be a tuple — '%s %s' % ('a', 'b'), not '%s %s' % 'a', 'b'.",
+    "out": "'Ada scored 98%'",
+    "lesson": "b3",
+    "level": "intermediate"
+  },
+  "multiline strings": {
+    "params": [],
+    "returns": "A string containing exactly the lines typed, newlines included.",
+    "pitfalls": "The first newline right after the opening \"\"\" becomes part of the string — start text on the same line to avoid a leading blank line.",
+    "out": "'ab\\ncd'",
+    "lesson": "b3",
+    "level": "intermediate"
+  },
+  "raw strings": {
+    "params": [],
+    "returns": "A string where backslashes stay literal instead of starting escape sequences.",
+    "pitfalls": "A raw string still can't end in a single backslash — r\"C:\\\" is a syntax error.",
+    "out": "C:\\new\\test",
+    "lesson": "b3",
+    "level": "intermediate"
+  },
+  "dict comprehension": {
+    "params": [
+      "k — the expression producing each key",
+      "v — the expression producing each value",
+      "items — the iterable being looped over"
+    ],
+    "returns": "A new dict built from the computed key-value pairs.",
+    "pitfalls": "If two keys come out equal, the later value silently overwrites the earlier one.",
+    "out": "{'hi': 2, 'hey': 3}",
+    "lesson": "i7",
+    "level": "intermediate"
+  },
+  "set comprehension": {
+    "params": [
+      "x — the expression producing each element",
+      "it — the iterable being looped over"
+    ],
+    "returns": "A new set of the computed values, duplicates removed.",
+    "pitfalls": "The result is unordered — never rely on a set's iteration order.",
+    "out": "[0, 1, 2]",
+    "lesson": "i7",
+    "level": "intermediate"
+  },
+  "generator expression": {
+    "params": [
+      "x — the expression producing each yielded value",
+      "it — the iterable being looped over"
+    ],
+    "returns": "A generator object that yields values lazily, one at a time.",
+    "pitfalls": "A generator can only be consumed once — a second loop over it yields nothing.",
+    "out": "0 1",
+    "lesson": "a2",
+    "level": "intermediate"
+  },
+  "nested comprehension": {
+    "params": [
+      "r — each item of the outer iterable",
+      "c — each item of the inner iterable"
+    ],
+    "returns": "A list (or nested lists) built by the inner and outer loops.",
+    "pitfalls": "Read the fors left to right: the leftmost for is the outer loop — swapping them changes the result.",
+    "out": "[[1, 2, 3], [2, 4, 6]]",
+    "lesson": "i7",
+    "level": "intermediate"
+  },
+  "conditional comprehension": {
+    "params": [
+      "x — the expression for each kept item",
+      "it — the iterable being looped over",
+      "cond — the filter; only items where it is True are kept"
+    ],
+    "returns": "A new list containing only the items that passed the filter.",
+    "pitfalls": "The if filters items out; it never transforms them — use an if/else expression when you want to change values instead of dropping them.",
+    "out": "[0, 2, 4, 6, 8]",
+    "lesson": "i7",
+    "level": "intermediate"
+  },
+  "*args": {
+    "params": [
+      "args — the extra positional arguments, collected into a tuple"
+    ],
+    "returns": "A tuple of the extra positional arguments passed to the function.",
+    "pitfalls": "args is a tuple, not a list — you can't append to it or change its items.",
+    "out": "6",
+    "lesson": "i13",
+    "level": "intermediate"
+  },
+  "**kwargs": {
+    "params": [
+      "kwargs — the extra keyword arguments, collected into a dict"
+    ],
+    "returns": "A dict mapping each extra keyword name to its value.",
+    "pitfalls": "Keyword names must be valid identifiers — you can't pass a key like 'my-key' as a keyword argument.",
+    "out": "['city', 'name']",
+    "lesson": "i13",
+    "level": "intermediate"
+  },
+  "default arguments": {
+    "params": [
+      "x — the parameter with a default value, used when the caller omits it"
+    ],
+    "returns": "",
+    "pitfalls": "A mutable default like [] is created once and shared across calls — use None and create the list inside instead.",
+    "out": "[1]\n[1, 2]",
+    "lesson": "i1",
+    "level": "intermediate"
+  },
+  "map()": {
+    "params": [
+      "func — the function applied to each item",
+      "iterable — the items to process"
+    ],
+    "returns": "A lazy map object; wrap it in list() to see the results.",
+    "pitfalls": "map() is lazy — if you never iterate it, the function never runs at all.",
+    "out": "['A', 'B']",
+    "lesson": "i12",
+    "level": "intermediate"
+  },
+  "filter()": {
+    "params": [
+      "func — returns True for items to keep",
+      "iterable — the items to test"
+    ],
+    "returns": "A lazy filter object of the items where func returned True.",
+    "pitfalls": "filter() with None as the function keeps only truthy items — a handy shortcut, but easy to misread.",
+    "out": "[5, 7]",
+    "lesson": "i12",
+    "level": "intermediate"
+  },
+  "decorators": {
+    "params": [
+      "fn — the function being wrapped"
+    ],
+    "returns": "A new function that usually calls the original with extra behaviour added.",
+    "pitfalls": "Forgetting functools.wraps loses the original function's name and docstring.",
+    "out": "'HELLO'",
+    "lesson": "a3",
+    "level": "intermediate"
+  },
+  "multiple return values": {
+    "params": [],
+    "returns": "A tuple of the returned values, which the caller can unpack into separate names.",
+    "pitfalls": "Forgetting to unpack leaves you holding a tuple instead of separate values.",
+    "out": "1 9",
+    "lesson": "i1",
+    "level": "intermediate"
+  },
+  "json": {
+    "params": [
+      "obj — the Python value to encode",
+      "s — the JSON string to decode"
+    ],
+    "returns": "dumps() returns a JSON string; loads() returns the decoded Python value.",
+    "pitfalls": "json can't encode sets or custom objects — convert them to lists or dicts first.",
+    "out": "'{\"a\": 1}'",
+    "lesson": "i23",
+    "level": "advanced"
+  },
+  "datetime": {
+    "params": [
+      "fmt — the strftime format string, e.g. '%Y-%m-%d'"
+    ],
+    "returns": "now() returns a datetime; strftime() returns the date as a formatted string.",
+    "pitfalls": "now() gives local time with no timezone — mixing it with timezone-aware datetimes raises TypeError.",
+    "out": "'2026-01-01'",
+    "lesson": "b26",
+    "level": "advanced"
+  },
+  "re": {
+    "params": [
+      "pattern — the regular expression to match",
+      "string — the text to search"
+    ],
+    "returns": "A match object (use .group() for the matched text), or None when nothing matches.",
+    "pitfalls": "Calling .group() on a None result crashes — always check the match exists first.",
+    "out": "'123'",
+    "lesson": "i34",
+    "level": "advanced"
+  },
+  "collections.Counter": {
+    "params": [
+      "iterable — the items to count"
+    ],
+    "returns": "A Counter dict mapping each item to how many times it appeared.",
+    "pitfalls": "Counter['missing'] returns 0 instead of raising KeyError — handy, but it can hide typos.",
+    "out": "Counter({'a': 3, 'n': 2, 'b': 1})",
+    "lesson": "i11",
+    "level": "advanced"
+  },
+  "collections.defaultdict": {
+    "params": [
+      "factory — a callable like int or list that creates default values"
+    ],
+    "returns": "A dict that auto-creates a default value for any missing key.",
+    "pitfalls": "Accessing a missing key INSERTS it — looping over a defaultdict can grow it unexpectedly.",
+    "out": "{'x': 1}",
+    "lesson": "i11",
+    "level": "advanced"
+  },
+  "itertools": {
+    "params": [
+      "its — the iterables to chain",
+      "n — how many items islice() takes"
+    ],
+    "returns": "chain() returns one iterator over all the inputs; islice() returns the first n items.",
+    "pitfalls": "itertools functions return iterators, not lists — you can only consume them once.",
+    "out": "[0, 1, 2]",
+    "lesson": "i11",
+    "level": "advanced"
+  },
+  "math": {
+    "params": [
+      "x — the number to work on"
+    ],
+    "returns": "sqrt() returns a float; floor() and ceil() return ints.",
+    "pitfalls": "math.sqrt(-1) raises ValueError — use cmath for complex results.",
+    "out": "4.0\n3",
+    "lesson": "i11",
+    "level": "advanced"
+  },
+  "random": {
+    "params": [
+      "seq — the sequence to pick from",
+      "lst — the list to shuffle"
+    ],
+    "returns": "choice() returns one random item; shuffle() returns None and shuffles in place.",
+    "pitfalls": "random is not safe for passwords or secrets — use the secrets module for those.",
+    "out": "b",
+    "lesson": "b25",
+    "level": "advanced"
+  },
+  "pathlib": {
+    "params": [
+      "path — the file or folder path as a string"
+    ],
+    "returns": "A Path object; exists() returns True/False and stem returns the name without its suffix.",
+    "pitfalls": "Path('/tmp') / 'file.txt' joins with /, but joining with an absolute path discards everything before it.",
+    "out": "(True, 'tmp')",
+    "lesson": "i24",
+    "level": "advanced"
+  },
+  "statistics": {
+    "params": [
+      "data — the numbers to analyse"
+    ],
+    "returns": "mean() returns the average as a float; median() returns the middle value.",
+    "pitfalls": "mean() on an empty list raises StatisticsError — check the list first.",
+    "out": "2.5",
+    "lesson": "i11",
+    "level": "advanced"
+  },
+  "sys.argv": {
+    "params": [],
+    "returns": "A list of the command-line words; argv[0] is the script's own name.",
+    "pitfalls": "Everything in argv is a string — convert numbers with int() before doing maths.",
+    "out": "1",
+    "lesson": "i11",
+    "level": "advanced"
+  },
+  "os.environ.get": {
+    "params": [
+      "key — the variable name",
+      "default — the fallback when the variable is missing"
+    ],
+    "returns": "The variable's value as a string, or the default when it is missing.",
+    "pitfalls": "os.environ['KEY'] raises KeyError when the variable is missing — .get() is the safe form.",
+    "out": "fallback",
+    "lesson": "a4",
+    "level": "advanced"
+  },
+  "ternary": {
+    "params": [
+      "cond — the condition to test",
+      "x — the value used when cond is True",
+      "y — the value used when cond is False"
+    ],
+    "returns": "x if cond is True, otherwise y.",
+    "pitfalls": "Only one of x and y is evaluated — side effects in the unused branch never run.",
+    "out": "'adult'",
+    "lesson": "b4",
+    "level": "beginner"
+  },
+  "walrus :=": {
+    "params": [
+      "x — the name being assigned",
+      "value — the value stored in x"
+    ],
+    "returns": "The assigned value, so it can be tested or used in the same expression.",
+    "pitfalls": "Forgetting the parentheses around a walrus in a condition — 'if n := len(x) > 2:' assigns True/False, not the length.",
+    "out": "3",
+    "lesson": "b2",
+    "level": "beginner"
+  },
+  "chained comparisons": {
+    "params": [
+      "x — the value being tested against both bounds"
+    ],
+    "returns": "True only when both comparisons hold (x is between the bounds).",
+    "pitfalls": "A chained comparison is '1 < x and x < 10', not '(1 < x) < 10' — the latter compares a bool to 10.",
+    "out": "True",
+    "lesson": "b19",
+    "level": "beginner"
+  },
+  "is vs ==": {
+    "params": [
+      "a, b — the two objects being compared"
+    ],
+    "returns": "True when the values are equal (==) or when both names point to the same object (is).",
+    "pitfalls": "Never use 'is' to compare numbers or strings — 'x is 1000' may be True or False depending on caching; use == for values.",
+    "out": "(True, False)",
+    "lesson": "b19",
+    "level": "beginner"
+  },
+  "//, %, **": {
+    "params": [
+      "a — the left operand",
+      "b — the divisor (for // and %) or the exponent (for **)"
+    ],
+    "returns": "The floored quotient (//), the remainder (%), or a raised to the power b (**).",
+    "pitfalls": "For negative numbers, % follows the divisor's sign — '-7 % 3' is 2, not -1.",
+    "out": "3\n1\n1024",
+    "lesson": "b11",
+    "level": "beginner"
+  },
+  "and / or / not": {
+    "params": [
+      "a, b — the values being tested (any type; truthiness is used)"
+    ],
+    "returns": "and/or return one of their operands; not always returns True or False.",
+    "pitfalls": "'and' and 'or' return operands, not booleans — 'x = 0 or 5' gives 5, which surprises beginners.",
+    "out": "False True False",
+    "lesson": "b19",
+    "level": "beginner"
+  },
+  "in / not in (membership)": {
+    "params": [
+      "x — the value to look for",
+      "seq — the container being searched (for dicts, only keys are checked)"
+    ],
+    "returns": "True when x is found, False otherwise.",
+    "pitfalls": "'in' on a dict checks keys only — '1 in {\"a\": 1}' is False even though 1 is a value.",
+    "out": "True False True",
+    "lesson": "b6",
+    "level": "beginner"
+  },
+  "augmented assignment (+=)": {
+    "params": [
+      "x — the variable being updated",
+      "value — the amount to add, subtract, or multiply by"
+    ],
+    "returns": "",
+    "pitfalls": "x += [4] on a list mutates it in place, while x = x + [4] makes a new list — other names aliased to the same list see the difference.",
+    "out": "16",
+    "lesson": "b2",
+    "level": "beginner"
+  },
+  "list clear() / copy()": {
+    "params": [],
+    "returns": "clear() returns None; copy() returns a new list with the same items.",
+    "pitfalls": "copy() is shallow — nested lists are still shared; use copy.deepcopy() for a full clone.",
+    "out": "[1, 2, 3] []",
+    "lesson": "i18",
+    "level": "beginner"
+  },
+  "list as stack": {
+    "params": [],
+    "returns": "pop() returns the last item; append() returns None.",
+    "pitfalls": "pop() on an empty list raises IndexError — check `if stack:` before popping.",
+    "out": "b ['a']",
+    "lesson": "b14",
+    "level": "beginner"
+  },
+  "slicing assignment": {
+    "params": [],
+    "returns": "",
+    "pitfalls": "Assigning a longer or shorter list to a slice resizes the list — a[1:3] = [9] shrinks it; the length doesn't have to match.",
+    "out": "[1, 9, 4]\n[1, 7, 8, 9, 4]",
+    "lesson": "b14",
+    "level": "beginner"
+  },
+  "count() / index()": {
+    "params": [
+      "sub — the substring to count or locate",
+      "start / end (optional) — search only within s[start:end]"
+    ],
+    "returns": "count() returns the number of (non-overlapping) occurrences; index() returns the first position.",
+    "pitfalls": "index() raises ValueError when the substring is missing — use find() when you want -1 instead of a crash.",
+    "out": "3\n2",
+    "lesson": "b12",
+    "level": "beginner"
+  },
+  "title() / capitalize()": {
+    "params": [],
+    "returns": "A new string with the case changed.",
+    "pitfalls": "capitalize() lowers everything after the first letter — 'hELLO'.capitalize() is 'Hello', not 'HELLO'.",
+    "out": "Hello World\nHello",
+    "lesson": "b12",
+    "level": "beginner"
+  },
+  "isdigit() / isalpha()": {
+    "params": [],
+    "returns": "True when every character matches the test, else False.",
+    "pitfalls": "isdigit() is False for negative numbers and decimals — '-3'.isdigit() and '3.5'.isdigit() are both False.",
+    "out": "True True True",
+    "lesson": "b12",
+    "level": "beginner"
+  },
+  "ljust() / rjust() / center()": {
+    "params": [
+      "width — the total width to pad to",
+      "fillchar (optional) — the padding character; defaults to a space"
+    ],
+    "returns": "A new string padded to width; the original is returned unchanged when already wide enough.",
+    "pitfalls": "Padding only appears when the string is SHORTER than width — 'hello'.ljust(3) returns 'hello' unchanged.",
+    "out": "|hi    |\n|  hi  |",
+    "lesson": "b12",
+    "level": "beginner"
+  },
+  "single-element tuple": {
+    "params": [],
+    "returns": "A tuple holding exactly one item.",
+    "pitfalls": "Forgetting the comma is the classic trap — (5) is the number 5, so len((5)) raises TypeError.",
+    "out": "int tuple",
+    "lesson": "b15",
+    "level": "beginner"
+  },
+  "tuple slicing": {
+    "params": [],
+    "returns": "A NEW tuple with the selected items.",
+    "pitfalls": "Slicing never raises for out-of-range indexes — t[1:99] just returns what's there, unlike t[99].",
+    "out": "(20, 30) (40, 30, 20, 10)",
+    "lesson": "b15",
+    "level": "beginner"
+  },
+  "if/else expression in comprehension": {
+    "params": [
+      "a — the value used when the condition is True",
+      "b — the value used when it is False",
+      "cond — the test applied to each item",
+      "x — each item of the iterable"
+    ],
+    "returns": "A new list with one transformed value per item — nothing is dropped.",
+    "pitfalls": "The if/else goes BEFORE the for; putting a plain if after the for filters instead of transforming.",
+    "out": "['even', 'odd', 'even', 'odd']",
+    "lesson": "i7",
+    "level": "intermediate"
+  },
+  "comprehension over zip()": {
+    "params": [
+      "xs, ys — the iterables walked in step",
+      "a, b — each pair of items"
+    ],
+    "returns": "A new list with one result per pair; it stops at the shorter iterable.",
+    "pitfalls": "zip() stops at the shortest input — longer iterables are silently cut off.",
+    "out": "['Asha: 90', 'Dev: 80']",
+    "lesson": "i7",
+    "level": "intermediate"
+  },
+  "generator expression as an argument": {
+    "params": [
+      "x — the expression producing each value",
+      "it — the iterable being looped over"
+    ],
+    "returns": "Whatever the receiving function returns — here, the sum of the generated values.",
+    "pitfalls": "The generator is consumed by the call — you can't reuse it afterwards.",
+    "out": "30",
+    "lesson": "a2",
+    "level": "intermediate"
+  },
+  "functools.partial": {
+    "params": [
+      "func — the function to pre-fill",
+      "arg — the argument(s) fixed in advance"
+    ],
+    "returns": "A new callable that fills in the fixed arguments and passes the rest through.",
+    "pitfalls": "Arguments fixed by position are bound in order — pass them by keyword when the order is unclear.",
+    "out": "25",
+    "lesson": "a19",
+    "level": "intermediate"
+  },
+  "functools.reduce": {
+    "params": [
+      "func — takes two values and returns one",
+      "iterable — the values to fold"
+    ],
+    "returns": "The single accumulated value.",
+    "pitfalls": "reduce() on an empty iterable raises TypeError unless you pass an initializer as the third argument.",
+    "out": "10",
+    "lesson": "a19",
+    "level": "intermediate"
+  },
+  "keyword-only arguments": {
+    "params": [
+      "x — a parameter that must be passed by keyword"
+    ],
+    "returns": "",
+    "pitfalls": "Calling greet('Ada') positionally raises TypeError — the * means keyword-only.",
+    "out": "Hi Ada",
+    "lesson": "i13",
+    "level": "intermediate"
+  },
+  "readlines() / line iteration": {
+    "params": [
+      "f — the open file object"
+    ],
+    "returns": "readlines() returns a list of all lines; the for loop yields one line at a time.",
+    "pitfalls": "Each line keeps its trailing \\n — strip it before comparing or printing.",
+    "out": "6\na\nb\nc",
+    "lesson": "i6",
+    "level": "intermediate"
+  },
+  "json.dump() / json.load()": {
+    "params": [
+      "obj — the Python value to save",
+      "f — the open file object"
+    ],
+    "returns": "dump() returns None; load() returns the decoded Python value.",
+    "pitfalls": "Opening the file in text mode is required — binary mode raises TypeError.",
+    "out": "{'name': 'Ada', 'age': 36}",
+    "lesson": "i23",
+    "level": "intermediate"
+  },
+  "time": {
+    "params": [
+      "secs — how many seconds sleep() pauses"
+    ],
+    "returns": "time() returns the current time in seconds as a float; sleep() returns None.",
+    "pitfalls": "sleep() pauses the whole program — never use it to wait for user input.",
+    "out": "True",
+    "lesson": "i11",
+    "level": "advanced"
+  },
+  "collections.deque": {
+    "params": [
+      "iterable — the starting items",
+      "x — the item to add at either end"
+    ],
+    "returns": "A deque; appendleft() and append() add items and return None.",
+    "pitfalls": "Indexing a deque (d[100]) is slow — deques are built for ends, not random access.",
+    "out": "[0, 1, 2, 3]",
+    "lesson": "i11",
+    "level": "advanced"
+  }
+}
