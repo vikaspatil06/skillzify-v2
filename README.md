@@ -211,7 +211,7 @@ skillzify-v2/
 
 ## 📄 License
 
-Skillzify is **proprietary software** — © 2026 Vikas Patil, all rights reserved. The source is public for viewing and evaluation only. Any use, including commercial use, requires prior written permission and a commercial license agreement (payment / revenue share). See [LICENSE](LICENSE) for details. Licensing enquiries: patil.vikas6306@gmail.com
+Skillzify is **proprietary** — © 2026 Vikas Patil, all rights reserved. That covers the software, the **website/app design** (layout, look and feel, trade dress), all content, and the Skillzify name and logo. The source is public for viewing and evaluation only; rebuilding the same design with different code is still infringement. Any use, including commercial use, requires prior written permission and a commercial license agreement (payment / revenue share). See [LICENSE](LICENSE) for details. Licensing enquiries: patil.vikas6306@gmail.com
 
 ---
 © 2026 Skillzify · Learn. Build. Shine.

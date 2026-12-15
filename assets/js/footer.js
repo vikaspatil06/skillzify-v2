@@ -50,6 +50,7 @@
     '        <a href="' + pgHref('about.html') + '\">About us</a>\n' +
     '        <a href="' + pgHref('contact.html') + '\">Contact</a>\n' +
     '        <a href="' + pgHref('privacy.html') + '\">Privacy Policy</a>\n' +
+    '        <a href="' + pgHref('terms.html') + '\">Terms of Use</a>\n' +
     "      </div>\n" +
     "    </div>\n" +
     '    <div class="footer-bottom"><span>© <span data-year>2026</span> Skillzify · Learn. Build. Shine.</span><a href="#" onclick="window.scrollTo({top:0,behavior:\'smooth\'});return false;">Back to top ↑</a></div>\n' +
