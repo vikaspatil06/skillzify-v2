@@ -12,7 +12,7 @@ import kotlinx.coroutines.tasks.await
  * as the website's sync.js (the reference implementation) on the SAME
  * single-document schema, users/{uid}:
  *
- * - progress.lessons UNION; progress.xp MAX; progress.runCount MAX
+ * - progress.lessons UNION; progress.xp award union; progress.runCount MAX
  * - progress.streak: later streakLast wins (ISO yyyy-MM-dd compares
  *   lexicographically); tie -> larger streakCount; BOTH fields copied
  *   from the winner (web mergeProgress)
@@ -79,7 +79,8 @@ class SyncRepository(private val store: Store) {
         val streakCount: Int,
         val streakLast: String?,
         val runCount: Int = 0,
-        val doneAt: Map<String, Long> = emptyMap()
+        val doneAt: Map<String, Long> = emptyMap(),
+        val ledger: XpLedger = XpLedger(xp)
     )
 
     /** Web earliestMap: union of keys; per key the minimum of the
@@ -107,7 +108,11 @@ class SyncRepository(private val store: Store) {
         @Suppress("UNCHECKED_CAST")
         val cloudLessons = (cloud?.get("lessons") as? Map<*, *>)?.keys?.map { it.toString() }?.toSet() ?: emptySet()
         val lessons = localLessons + cloudLessons
-        val xp = maxOf(localXp, (cloud?.get("xp") as? Number)?.toInt() ?: 0)
+        val ledger = store.ledger().copy(total = localXp).merge(XpLedger.read(
+            (cloud?.get("xp") as? Number)?.toInt() ?: 0,
+            (cloud?.get("xpBase") as? Number)?.toInt() ?: 0,
+            cloud?.get("xpLog") as? Map<*, *>
+        ))
         val runCount = maxOf(store.getRunCount(), (cloud?.get("runCount") as? Number)?.toInt() ?: 0)
         val cCount = (cloud?.get("streakCount") as? Number)?.toInt() ?: 0
         val cLast = (cloud?.get("streakLast") as? String)?.ifEmpty { null }
@@ -123,7 +128,7 @@ class SyncRepository(private val store: Store) {
         }
         @Suppress("UNCHECKED_CAST")
         val doneAt = earliestMap(store.allLessonDoneAt(), cloud?.get("doneAt") as? Map<*, *>)
-        return MergedProgress(lessons, xp, count, last, runCount, doneAt)
+        return MergedProgress(lessons, ledger.total, count, last, runCount, doneAt, ledger)
     }
 
     /* ---------------- merge: exercise attempts (web mergeExercises) ---------------- */
@@ -450,6 +455,7 @@ class SyncRepository(private val store: Store) {
         NEVER written (web writeLocalPlacement: no information must not
         wipe a local record). */
     private fun applyMerged(m: MergedState) {
+        store.mergeLedger(m.progress.ledger)
         store.applySyncedProgress(m.progress.lessons, m.progress.xp, m.progress.streakCount, m.progress.streakLast)
         store.applySyncedDoneAt(m.progress.doneAt)
         store.applySyncedRunCount(m.progress.runCount)
@@ -473,6 +479,7 @@ class SyncRepository(private val store: Store) {
             "progress" to mapOf(
                 "lessons" to m.progress.lessons.associateWith { true },
                 "xp" to m.progress.xp,
+                "xpBase" to m.progress.ledger.base,
                 "runCount" to m.progress.runCount,
                 "streakCount" to m.progress.streakCount,
                 "streakLast" to (m.progress.streakLast ?: ""),
@@ -486,6 +493,11 @@ class SyncRepository(private val store: Store) {
             "paths" to pathsMap(m.paths, now),
             "counters" to countersMap(m.counters)
         )
+        // Never replace a concurrently populated Firestore map with an empty map.
+        if (m.progress.ledger.log.isNotEmpty()) {
+            val progress = (payload["progress"] as Map<*, *>).entries.associate { it.key.toString() to it.value }
+            payload["progress"] = progress + ("xpLog" to m.progress.ledger.log)
+        }
         if (includeProfile) {
             payload["profile"] = mapOf(
                 "name" to m.finalName, "bio" to m.finalBio, "updatedAt" to m.finalTs
@@ -661,12 +673,31 @@ class SyncRepository(private val store: Store) {
      * app's own top-level fields — unknown/newer web fields survive.
      * Never throws — returns false and sets status on any failure.
      */
+    private suspend fun syncPlans(uid: String, raw: Any?) {
+        val local = store.customPaths(uid)
+        val remote = CustomPaths.parse(raw)
+        if (local.updatedAt <= remote.updatedAt) {
+            store.saveCustomPaths(uid, remote)
+            return
+        }
+        val ref = userDoc(uid)
+        val winner = db.runTransaction { tx ->
+            val latest = CustomPaths.parse(tx.get(ref).get("customPaths"))
+            if (local.updatedAt > latest.updatedAt) {
+                tx.set(ref, mapOf("customPaths" to local.document()), SetOptions.merge())
+                local
+            } else latest
+        }.await()
+        store.saveCustomPaths(uid, winner)
+    }
+
     suspend fun syncNow(uid: String): Boolean {
         lastStatus = "Syncing..."
         return try {
             val now = System.currentTimeMillis()
             val snap = userDoc(uid).get().await()
             val data = if (snap.exists()) snap.data else null
+            syncPlans(uid, data?.get("customPaths"))
             val merged = mergeAll(data)
             userDoc(uid).set(payloadOf(merged, now, includeProfile = true), SetOptions.merge()).await()
             // Local state is written only AFTER the cloud write commits
@@ -697,6 +728,7 @@ class SyncRepository(private val store: Store) {
             val now = System.currentTimeMillis()
             val snap = userDoc(uid).get().await()
             val data = if (snap.exists()) snap.data else null
+            syncPlans(uid, data?.get("customPaths"))
             val merged = mergeAll(data)
             userDoc(uid).set(payloadOf(merged, now, includeProfile = true), SetOptions.merge()).await()
             applyMerged(merged)
@@ -727,6 +759,7 @@ class SyncRepository(private val store: Store) {
                 if (snap.metadata.hasPendingWrites()) return@addSnapshotListener // our own write
                 scope.launch {
                     try {
+                        store.saveCustomPaths(uid, CustomPaths.parse(snap.get("customPaths")))
                         pullOnly(snap.data)
                         lastStatus = "Synced"
                         lastSyncAt = System.currentTimeMillis()

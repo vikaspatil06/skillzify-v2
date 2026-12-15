@@ -1,0 +1,33 @@
+name: Android checks
+on:
+  push:
+    branches: ['android/**']
+    paths: ['android/**', '.github/workflows/android-check.yml']
+  pull_request:
+    paths: ['android/**', '.github/workflows/android-check.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - run: cat tools/ic_logo.png.b64.part* | base64 -d > app/src/main/res/drawable/ic_logo.png
+      - run: gradle testArm64DebugUnitTest assembleArm64Debug --no-daemon --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skillzify-arm64-preview
+          path: android/app/build/outputs/apk/arm64/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7

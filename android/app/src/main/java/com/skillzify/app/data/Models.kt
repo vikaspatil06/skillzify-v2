@@ -128,7 +128,7 @@ data class RefEntry(
     val syntax: String, val desc: String, val example: String
 )
 
-data class PathStep(val type: String, val ref: String, val title: String)
+data class PathStep(val type: String, val ref: String, val title: String, val why: String = "")
 data class LearnPath(val id: String, val title: String, val desc: String, val icon: String, val steps: List<PathStep>)
 
 data class Project(

@@ -38,10 +38,38 @@ class Store(ctx: Context) {
 
     fun getXp(): Int = prefs.getInt("xp", 0)
 
-    fun addXp(n: Int): Int {
-        val v = getXp() + n
-        prefs.edit().putInt("xp", v).apply()
-        return v
+    fun ledger(): XpLedger {
+        val raw = runCatching { JSONObject(prefs.getString("xp_log", "{}") ?: "{}") }.getOrNull()
+        return XpLedger.read(getXp(), prefs.getInt("xp_base", 0),
+            raw?.let { obj -> obj.keys().asSequence().associateWith { obj.optInt(it) } })
+    }
+
+    private fun saveLedger(value: XpLedger) {
+        prefs.edit().putInt("xp", value.total).putInt("xp_base", value.base)
+            .putString("xp_log", JSONObject(value.log).toString()).apply()
+    }
+
+    @Synchronized
+    fun addXp(n: Int, awardId: String): Int {
+        val next = ledger().award(awardId, n)
+        saveLedger(next)
+        return next.total
+    }
+
+    @Synchronized
+    fun mergeLedger(incoming: XpLedger) = saveLedger(ledger().merge(incoming))
+
+    fun awardReview(id: String) = addXp(5, "review:$id:${dayString()}")
+
+    fun customPaths(uid: String) =
+        CustomPaths.decode(prefs.getString("custom_paths_$uid", "{}") ?: "{}")
+
+    @Synchronized
+    fun saveCustomPaths(uid: String, paths: CustomPaths) {
+        val current = customPaths(uid)
+        if (paths.updatedAt < current.updatedAt ||
+            (paths.updatedAt == current.updatedAt && current.definitions.isNotEmpty())) return
+        prefs.edit().putString("custom_paths_$uid", JSONObject(paths.document()).toString()).apply()
     }
 
     fun getStreak(): Int = prefs.getInt("streak_count", 0)

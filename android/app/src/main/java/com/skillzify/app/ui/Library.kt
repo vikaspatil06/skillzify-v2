@@ -82,7 +82,8 @@ fun PathsScreen(vm: AppViewModel, nav: NavController) {
             Text("🗺️ Learning Paths", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.height(4.dp))
         }
-        items(vm.paths, key = { it.id }) { p ->
+        item { PlanBuilder(vm, nav) }
+        items(vm.allPaths, key = { it.id }) { p ->
             val enrolled = vm.isEnrolled(p.id)
             Card(
                 colors = CardDefaults.cardColors(containerColor = Card),
@@ -132,7 +133,7 @@ fun PathsScreen(vm: AppViewModel, nav: NavController) {
 
 @Composable
 fun PathDetail(vm: AppViewModel, id: String, nav: NavController) {
-    val p = vm.paths.firstOrNull { it.id == id }
+    val p = vm.allPaths.firstOrNull { it.id == id }
     if (p == null) {
         Column(Modifier.fillMaxSize().padding(16.dp)) { Text("Path not found.", color = TextMuted) }
         return
@@ -152,6 +153,12 @@ fun PathDetail(vm: AppViewModel, id: String, nav: NavController) {
                 }
             }
             Text(p.desc, color = TextMuted, fontSize = 13.sp)
+            if (p.id.startsWith("custom-")) {
+                vm.projects.firstOrNull { it.title.equals(p.desc, ignoreCase = true) }?.let { project ->
+                    OutlinedButton(onClick = { nav.navigate("project/${project.id}") }) { Text("Open suggested project") }
+                }
+                DeletePlan(vm, nav, p.id)
+            }
             if (enrolled) Text("✓ Enrolled — every lesson below is unlocked.", color = Success, fontSize = 13.sp)
             Spacer(Modifier.height(4.dp))
         }
@@ -169,6 +176,7 @@ fun PathDetail(vm: AppViewModel, id: String, nav: NavController) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (done) "✅" else if (pathUnlocked) "🔓" else "${i + 1}.", fontSize = 14.sp, modifier = Modifier.width(32.dp))
                     Column(Modifier.weight(1f)) {
+                        if (s.why.isNotBlank()) Text(s.why, color = TextMuted, fontSize = 13.sp)
                         Text(s.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                         Row(
                             Modifier.padding(top = 2.dp),

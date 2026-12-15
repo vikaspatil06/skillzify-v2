@@ -189,6 +189,9 @@ fun ProfileScreen(vm: AppViewModel, nav: NavController) {
             }
         }
 
+        LinkRow("🔎", "All features", "Search tools, lessons, exercises, projects and help") {
+            nav.navigate("features")
+        }
         // ---- Explore links ----
         Text("Explore", fontWeight = FontWeight.Bold, fontSize = 16.sp)
         LinkRow("🎓", "Skill Passport", "Certificates, achievements and your public record") {
