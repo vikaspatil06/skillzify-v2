@@ -414,11 +414,32 @@
       state.fetchCtrl = null;
     }
   }
+  /* The mic is acquired before the token mint (see startLiveRound)
+     and held on the live state until the client handle takes it
+     over; every exit path releases it so the mic never stays open
+     after the candidate leaves the round. Stopping tracks the
+     handle already stopped is a no-op. */
+  function liveReleaseMic(state) {
+    if (state && state.micStream) {
+      try { state.micStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      state.micStream = null;
+    }
+  }
+  function liveMicErrorMessage(err) {
+    return err && err.message === "mic-denied"
+      ? "Microphone access was blocked, so this round continues in text. Allow the mic in your browser to use Live Voice next time."
+      : err && err.message === "mic-ended"
+      ? "Your microphone stopped mid-round, so this round continues in text. Your spoken answers so far are kept."
+      : err && err.message === "mic-unavailable"
+      ? "No working microphone was found, so this round continues in text. Check your mic and try Live Voice next time."
+      : "The live connection dropped — continuing this round in text. Your spoken answers so far are kept.";
+  }
   function liveStop() {
     liveClearCapTimers();
     if (LIVE && LIVE.finishTimer) { clearTimeout(LIVE.finishTimer); LIVE.finishTimer = null; }
     liveAbortFetch(LIVE);
     if (LIVE && LIVE.handle) { try { LIVE.handle.stop(); } catch (e) {} }
+    liveReleaseMic(LIVE);
     LIVE = null;
   }
   function renderLiveComposer(stateText) {
@@ -660,6 +681,7 @@
     /* Stop first: it flushes any partial caption into LIVE, then
        finalise so that speech is part of the scored answer. */
     if (LIVE && LIVE.handle) { try { LIVE.handle.stop(); } catch (e) {} }
+    liveReleaseMic(LIVE);
     liveFinaliseItem();
     var round = currentRound();
     if (round) round.liveDone = true;
@@ -674,6 +696,7 @@
     liveAbortFetch(LIVE);
     liveClearCapTimers();
     if (LIVE && LIVE.handle) { try { LIVE.handle.stop(); } catch (e) {} }
+    liveReleaseMic(LIVE);
     liveFinaliseItem();
     LIVE = null;
     if (!sess || !round) return;
@@ -704,7 +727,36 @@
     renderProgress();
     renderLiveComposer(LIVE.stateText);
     var minutes = Math.max(5, Math.min(15, Math.round(round.items.length * 2.5)));
-    liveIdToken().then(function (tok) {
+    /* Mic permission BEFORE the token mint: minting reserves pool
+       units for the whole round, so a denied/absent mic must fall
+       back to text without burning a reservation. The stream is
+       held (tracks disabled, nothing captured) while the token is
+       minted, then handed to the live client. Older cached client
+       without acquireMic keeps the previous order. */
+    var micReady = (window.SkillzifyLive && typeof window.SkillzifyLive.acquireMic === "function")
+      ? window.SkillzifyLive.acquireMic()
+      : Promise.resolve(null);
+    micReady.then(function (stream) {
+      if (!S.session || LIVE !== myLive) {
+        /* Ended/switched while the mic prompt was pending. */
+        if (stream) { try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} }
+        return null;
+      }
+      /* Device died between prompt and mint: fall back before any
+         pool units are reserved (an ended track never re-fires
+         onended, so the live client could not catch this later
+         without first burning the reservation). */
+      if (stream && stream.getAudioTracks && stream.getAudioTracks().length &&
+          stream.getAudioTracks().every(function (t) { return t.readyState === "ended"; })) {
+        try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+        throw new Error("mic-unavailable");
+      }
+      myLive.micStream = stream;
+      if (stream) {
+        try { stream.getAudioTracks().forEach(function (t) { t.enabled = false; }); } catch (e) {}
+      }
+      return liveIdToken();
+    }).then(function (tok) {
       if (!S.session || LIVE !== myLive) return;
       /* The token server can be asleep (free-tier cold start), so
          say so instead of hanging on "Connecting…", and never wait
@@ -750,6 +802,7 @@
       myLive.handle = window.SkillzifyLive.start({
         token: res.data.token,
         model: res.data.model,
+        micStream: myLive.micStream || null,
         onState: function (state) {
           if (LIVE !== myLive) return;
           if (state === "live") {
@@ -781,14 +834,7 @@
         onError: function (err) {
           if (!S.session || LIVE !== myLive) return;
           if (myLive.ending) { liveScheduleFinish(500); return; }
-          var msg = err && err.message === "mic-denied"
-            ? "Microphone access was blocked, so this round continues in text. Allow the mic in your browser to use Live Voice next time."
-            : err && err.message === "mic-ended"
-            ? "Your microphone stopped mid-round, so this round continues in text. Your spoken answers so far are kept."
-            : err && err.message === "mic-unavailable"
-            ? "No working microphone was found, so this round continues in text. Check your mic and try Live Voice next time."
-            : "The live connection dropped — continuing this round in text. Your spoken answers so far are kept.";
-          liveFallback(msg);
+          liveFallback(liveMicErrorMessage(err));
         }
       });
       if (myLive.mutedDesired) myLive.handle.setMuted(true);
@@ -813,8 +859,11 @@
           if (LIVE === myLive) liveFinishRound();
         }, (minutes + 10) * 60000)
       ];
-    }).catch(function () {
+    }).catch(function (err) {
       if (!S.session || LIVE !== myLive) return;
+      /* Mic denied/absent happens before any token mint now, so
+         this fallback costs no pool units. */
+      if (err && /^mic-/.test(err.message || "")) { liveFallback(liveMicErrorMessage(err)); return; }
       liveFallback("The live interviewer could not start just now — continuing this round in text. Your questions and scoring are unchanged.");
     });
   }

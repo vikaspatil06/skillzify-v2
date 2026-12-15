@@ -71,7 +71,35 @@
     "registerProcessor('skillzify-mic', SkillzifyMic);"
   ].join("\n");
 
-  /* opts: { token, model,
+  /* Acquire the mic BEFORE the caller mints a token: minting
+     reserves pool units for the whole round, so a candidate who
+     denies the mic (or has none) must fail here, before any
+     reservation exists — not after. Resolves with the stream to
+     hand to start() as opts.micStream; rejects with
+     mic-denied / mic-unavailable. */
+  function acquireMic() {
+    return navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    }).then(function (stream) {
+      var tracks = stream.getAudioTracks ? stream.getAudioTracks() : [];
+      /* A track that already ended (device unplugged as the prompt
+         was granted) will never fire onended again — treat it as
+         no mic now, before the caller reserves pool units. */
+      if (!tracks.length || tracks.every(function (t) { return t.readyState === "ended"; })) {
+        try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+        throw new Error("mic-unavailable");
+      }
+      return stream;
+    }).catch(function (err) {
+      if (err && err.name === "NotAllowedError") throw new Error("mic-denied");
+      if (err && (err.name === "NotFoundError" || err.name === "OverconstrainedError")) {
+        throw new Error("mic-unavailable");
+      }
+      throw err;
+    });
+  }
+
+  /* opts: { token, model, micStream (optional, from acquireMic),
              onState(state),            // connecting|live|reconnecting|ended|error
              onCaption(who, text, done),// who: "me"|"bot"; text = full turn text so far
              onTool(name) -> object,    // function response payload
@@ -177,9 +205,11 @@
       } catch (e) {}
     }
     function startMic() {
-      return navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-      }).then(function (stream) {
+      /* Prefer the caller's pre-acquired stream (mic permission was
+         settled before the token/pool reservation); fall back to
+         acquiring here for callers that did not pre-acquire. */
+      var pending = opts.micStream ? Promise.resolve(opts.micStream) : acquireMic();
+      return pending.then(function (stream) {
         /* Stopped (or failed) while the mic prompt was pending:
            kill the tracks at once and build nothing — the mic
            must never go live after the candidate left the round,
@@ -195,6 +225,13 @@
         if (!stream.getAudioTracks || !stream.getAudioTracks().length) {
           throw new Error("mic-unavailable");
         }
+        /* Pre-acquired stream held during the token mint: if the
+           device died in that window the track is already ended
+           and onended will not fire again — fail into fallback
+           instead of connecting a session that hears nothing. */
+        if (stream.getAudioTracks().every(function (t) { return t.readyState === "ended"; })) {
+          throw new Error("mic-ended");
+        }
         /* Mic unplugged / permission revoked mid-round: fail into
            the caller's text fallback at once instead of sitting
            in a silent session until the inactivity timeout. */
@@ -202,8 +239,11 @@
           t.onended = function () { if (!closed && !fatal) fail(new Error("mic-ended")); };
         });
         /* A mute tapped while connecting (before the stream
-           existed) must still hold when the mic arrives. */
-        if (muted) stream.getAudioTracks().forEach(function (t) { t.enabled = false; });
+           existed) must still hold when the mic arrives; a
+           pre-acquired stream arrives with tracks disabled by the
+           caller while the token was minted, so set the state
+           explicitly either way. */
+        stream.getAudioTracks().forEach(function (t) { t.enabled = !muted; });
         var AC = window.AudioContext || window.webkitAudioContext;
         micCtx = new AC();
         safeResume(micCtx);
@@ -497,5 +537,5 @@
     };
   }
 
-  window.SkillzifyLive = { supported: supported, start: start };
+  window.SkillzifyLive = { supported: supported, start: start, acquireMic: acquireMic };
 })();
