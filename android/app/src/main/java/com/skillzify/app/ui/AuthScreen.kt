@@ -244,6 +244,7 @@ fun AuthScreen(vm: AppViewModel) {
                 Spacer(Modifier.height(16.dp))
             }
 
+            BrowserButton("Google sign-in · Website only", "auth")
             // The web shows errors as a toast; here the same message sits
             // directly above the submit button, in --danger.
             error?.let {

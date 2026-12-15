@@ -67,6 +67,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
        ~1MB of JSON after the v1.3 content port — parsing it on the main
        thread was the startup hitch. Screens are unreachable until the
        App-level gate sees catalogLoaded, so lateinit is safe here. */
+    var referenceDetails: Map<String, com.skillzify.app.data.ReferenceDetail> = emptyMap()
+        private set
     lateinit var catalog: Catalog; private set
     lateinit var achievementDefs: List<AchievementDef>; private set
     lateinit var snippets: List<Snippet>; private set
@@ -95,6 +97,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             authRepo.userFlow.collect { user ->
                 if (user != null) {
                     store.setLastUid(user.uid)
+                    refreshEnrollments()
                     syncStatus = "Syncing..."
                     val ok = syncRepo.syncNow(user.uid)
                     refreshFromStore()
@@ -108,6 +111,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     refreshAiAndAdmin()
                 } else {
+                    personalPaths = emptyList()
                     syncRepo.stopListening()
                     syncStatus = "Not synced"
                     adminOverview = null
@@ -203,6 +207,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.backfillReviews(doneIds)
         xp = store.getXp()
         streak = store.getStreak()
+        refreshEnrollments()
         // Backfill (web learn.js/paths.js page-load checks): a section
         // or path completed on another device pays its one-time bonus
         // here, once, when the merged state lands.
@@ -215,7 +220,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // device — re-read it so the Compiler tab shows the merge.
         workspaceFiles = store.workspaceFiles()
         if (::exercises.isInitialized) exerciseAttempts = exercises.associate { it.id to store.getAttempt(it.id) }
-        refreshEnrollments()
         mirrorProgressAsync()
     }
 
@@ -252,6 +256,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val ach = loaded.achievements
             val sn = loaded.snippets
             val ex = loaded.exercises
+            val details = runCatching { com.skillzify.app.data.loadReferenceDetails(app) }.getOrDefault(emptyMap())
             val rf = loaded.reference
             val pa = loaded.paths
             val pr = loaded.projects
@@ -261,6 +266,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // Concept Map / Passport don't re-filter all 250 lessons
                 // on every recomposition (performance pass).
                 lessonsBySection = c.lessons.groupBy { it.section }
+                referenceDetails = details
                 reference = rf; paths = pa; projects = pr
                 exerciseAttempts = ex.associate { it.id to store.getAttempt(it.id) }
                 refreshEnrollments()
@@ -317,6 +323,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var streak by mutableStateOf(store.getStreak()); private set
     var runs by mutableStateOf(store.getRuns()); private set
     var exerciseAttempts by mutableStateOf(emptyMap<String, ExerciseAttempt>()); private set
+    private var personalPaths by mutableStateOf<List<LearnPath>>(emptyList())
+    val allPaths: List<LearnPath> get() = personalPaths + paths
+
+    fun savePlan(plan: Map<String, Any>) {
+        val uid = authRepo.currentUser()?.uid ?: return
+        val current = store.customPaths(uid)
+        store.saveCustomPaths(uid, current.edited(current.definitions + listOf(plan)))
+        refreshEnrollments()
+        enroll(plan.getValue("id").toString())
+    }
+
+    fun removePlan(id: String) {
+        val uid = authRepo.currentUser()?.uid ?: return
+        val current = store.customPaths(uid)
+        store.saveCustomPaths(uid, current.edited(current.definitions.filterNot { it["id"] == id }))
+        leave(id)
+    }
+
     var enrolledPaths by mutableStateOf(store.getEnrolledPaths()); private set
     /** lessonId -> pathId for lesson steps of enrolled paths (mirrors web). Recomputed on change. */
     var unlockMap by mutableStateOf(emptyMap<String, String>()); private set
@@ -324,7 +348,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun computeUnlockMap(enrolled: Map<String, Pair<Boolean, Long>>): Map<String, String> {
         if (!::paths.isInitialized) return emptyMap()
         val out = mutableMapOf<String, String>()
-        for (p in paths) {
+        for (p in allPaths) {
             if (enrolled[p.id]?.first != true) continue
             for (s in p.steps) if (s.type == "lesson") out[s.ref] = p.id
         }
@@ -332,6 +356,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun refreshEnrollments() {
+        personalPaths = if (::catalog.isInitialized) authRepo.currentUser()?.uid?.let {
+            store.customPaths(it).asPaths(catalog)
+        }.orEmpty() else emptyList()
         enrolledPaths = store.getEnrolledPaths()
         unlockMap = computeUnlockMap(enrolledPaths)
     }
@@ -634,8 +661,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // (lesson steps done, exercise steps solved) — web checkPathBonuses
         // semantics over the built-in path catalog.
         val pathDone = if (::paths.isInitialized) {
-            paths.any { p ->
-                p.steps.isNotEmpty() && p.steps.all { s ->
+            allPaths.any { p ->
+                (!p.id.startsWith("custom-") || isEnrolled(p.id)) &&
+                    p.steps.isNotEmpty() && p.steps.all { s ->
                     when (s.type) {
                         "lesson" -> isDone(s.ref)
                         "ex" -> getAttempt(s.ref).solved
@@ -850,10 +878,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val count = store.getStreak()
         var changed = false
         if (count >= 7 && !store.isStreakBonusClaimed(7)) {
-            store.claimStreakBonus(7); xp = store.addXp(50); changed = true
+            store.claimStreakBonus(7); xp = store.addXp(50, "streak7"); changed = true
         }
         if (count >= 30 && !store.isStreakBonusClaimed(30)) {
-            store.claimStreakBonus(30); xp = store.addXp(150); changed = true
+            store.claimStreakBonus(30); xp = store.addXp(150, "streak30"); changed = true
         }
         if (changed) markDirty()
     }
@@ -865,7 +893,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         this shipped) still pays out once, like the web's Learn/Paths
         page-load backfill. Built-in paths pay on completion whether
         or not they were enrolled (web checkPathBonuses; only custom
-        paths are enrollment-gated, and the app has none). */
+        paths are enrollment-gated). */
     private fun checkCompletionBonuses() {
         if (!::catalog.isInitialized) return
         var changed = false
@@ -874,11 +902,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (ls.isEmpty() || !ls.all { isDone(it.id) }) continue
             if (store.isSectionBonusAwarded(sec.id)) continue
             store.markSectionBonusAwarded(sec.id)
-            xp = store.addXp(100); changed = true
+            xp = store.addXp(100, "section:${sec.id}"); changed = true
         }
         if (::paths.isInitialized) {
-            for (p in paths) {
-                if (p.steps.isEmpty()) continue
+            for (p in allPaths) {
+                if (p.steps.isEmpty() || (p.id.startsWith("custom-") && !isEnrolled(p.id))) continue
                 val allDone = p.steps.all { s ->
                     when (s.type) {
                         "lesson" -> isDone(s.ref)
@@ -888,7 +916,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (!allDone || store.isPathBonusAwarded(p.id)) continue
                 store.markPathBonusAwarded(p.id)
-                xp = store.addXp(150); changed = true
+                xp = store.addXp(150, "path:${p.id}"); changed = true
             }
         }
         if (changed) markDirty()
@@ -899,7 +927,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (isDone(id)) return 0 to false
         val before = currentLevel().name
         val gain = xpGain(quizFirstTries)
-        xp = store.addXp(gain)
+        xp = store.addXp(gain, "lesson:$id")
         store.markDone(id)
         // App 2.0 Phase B: completing a lesson schedules its first
         // spaced review (due in 1 day; idempotent — see Store).
@@ -945,7 +973,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         review, and schedules a sync (the schedule is shared with the
         website via users/{uid}.reviews). */
     fun recordReviewOutcome(id: String, correct: Boolean) {
+        if (id !in store.dueReviews()) return
         store.recordReview(id, correct)
+        if (correct) xp = store.awardReview(id)
         store.incReviewsCompleted()
         markDirty()
     }
@@ -1024,7 +1054,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 effHints == 0 -> (ex.xp * 1.25).roundToInt()
                 else -> ex.xp
             }
-            xp = store.addXp(g)
+            xp = store.addXp(g, "exercise:$id")
             streak = store.bumpStreak()
             applyStreakMilestoneBonus()
             g

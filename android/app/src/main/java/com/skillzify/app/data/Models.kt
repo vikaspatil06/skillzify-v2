@@ -123,12 +123,26 @@ data class Exercise(
     val code: String?, val options: List<String>, val answer: Int
 )
 
+data class ReferenceDetail(
+    val params: List<String>, val returns: String, val pitfalls: String,
+    val output: String, val lesson: String, val level: String
+)
+
+fun loadReferenceDetails(ctx: Context): Map<String, ReferenceDetail> {
+    val data = JSONObject(ctx.assets.open("reference-details.json").bufferedReader().use { it.readText() })
+    return data.keys().asSequence().associateWith { name ->
+        val row = data.getJSONObject(name)
+        ReferenceDetail(row.getJSONArray("params").strings(), row.optString("returns"),
+            row.optString("pitfalls"), row.optString("out"), row.optString("lesson"), row.optString("level"))
+    }
+}
+
 data class RefEntry(
     val id: String, val name: String, val category: String,
     val syntax: String, val desc: String, val example: String
 )
 
-data class PathStep(val type: String, val ref: String, val title: String)
+data class PathStep(val type: String, val ref: String, val title: String, val why: String = "")
 data class LearnPath(val id: String, val title: String, val desc: String, val icon: String, val steps: List<PathStep>)
 
 data class Project(

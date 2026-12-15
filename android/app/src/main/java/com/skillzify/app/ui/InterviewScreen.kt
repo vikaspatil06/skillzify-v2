@@ -274,6 +274,7 @@ fun InterviewScreen(vm: AppViewModel, nav: NavController) {
         )
         Spacer(Modifier.height(Density.gapLg))
 
+        BrowserButton("Live voice interview · Web", "interview")
         if (bank.isEmpty) {
             WebCard {
                 Column(Modifier.padding(Density.cardPadding)) {

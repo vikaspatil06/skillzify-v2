@@ -17,8 +17,8 @@ android {
         applicationId 'com.skillzify.app'
         minSdk 24
         targetSdk 34
-        versionCode 14
-        versionName '2.0.3'
+        versionCode 15
+        versionName '2.1.0'
     }
 
     // Per-ABI APKs (Chaquopy's interpreter is native). arm64 covers virtually
@@ -81,6 +81,8 @@ chaquopy {
 }
 
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
     implementation platform('androidx.compose:compose-bom:2024.10.00')
     implementation 'androidx.core:core-ktx:1.13.1'
     implementation 'androidx.activity:activity-compose:1.9.2'

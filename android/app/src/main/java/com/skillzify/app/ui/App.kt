@@ -96,7 +96,7 @@ private fun tabFor(route: String): String = when (route) {
     "learn", "lesson", "paths", "path", "reference", "library" -> "learn"
     "compiler", "flowchart", "projects", "project" -> "compiler"
     "arena", "practice", "exercise", "placement", "community", "interview", "leaderboard" -> "arena"
-    "you", "passport", "map", "admin" -> "you"
+    "features", "you", "passport", "map", "admin" -> "you"
     else -> route
 }
 
@@ -202,6 +202,7 @@ fun SkillzifyApp(vm: AppViewModel = viewModel()) {
             composable("leaderboard") { LeaderboardScreen(vm, nav) }
             composable("practice") { PracticeTab(vm, nav) }
             composable("compiler") { CompilerTab(vm) }
+            composable("features") { FeatureDirectory(vm, nav) }
             composable("you") { ProfileScreen(vm, nav) }
             composable("library") { LibraryTab(vm, nav) }
             composable("placement") { PlacementScreen(vm, nav) }

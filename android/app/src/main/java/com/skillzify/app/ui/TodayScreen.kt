@@ -301,6 +301,10 @@ fun TodayScreen(vm: AppViewModel, nav: NavController) {
             }
         }
 
+        TextButton(onClick = { nav.navigate("features") }) {
+            Text("Search all features and lessons")
+        }
+
         // Sync status (parity with the old Dashboard).
         Spacer(Modifier.height(Density.gapMd))
         TextButton(
