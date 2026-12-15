@@ -81,15 +81,42 @@
     var ws = null, closed = false, fatal = false;
     var micStream = null, micCtx = null, micNode = null, micSource = null, scriptNode = null;
     var playCtx = null, playQueue = [], nextPlayAt = 0;
-    var resumeHandle = "", reconnects = 0, setupDone = false;
+    var resumeHandle = "", reconnects = 0, totalReconnects = 0, setupDone = false;
     var capMe = "", capBot = "";
     var muted = false;
     var setupTimer = null, reconnectTimer = null;
+    /* Tab hidden / phone locked suspends AudioContexts on mobile;
+       on return, resume them or the session looks live but hears
+       and plays nothing until the inactivity timeout kills it. */
+    /* resume()/close() return promises that can reject (autoplay
+       policy, already-closed context) — swallow those instead of
+       leaving unhandled rejections in the console. */
+    function safeResume(ctx) {
+      try {
+        if (ctx && ctx.state === "suspended") {
+          var p = ctx.resume();
+          if (p && typeof p.catch === "function") p.catch(function () {});
+        }
+      } catch (e) {}
+    }
+    function onVisibility() {
+      if (closed || fatal) return;
+      try { if (typeof document !== "undefined" && document.hidden) return; } catch (e) {}
+      [micCtx, playCtx].forEach(safeResume);
+    }
+    try {
+      if (typeof document !== "undefined" && document.addEventListener) {
+        document.addEventListener("visibilitychange", onVisibility);
+      }
+    } catch (e) {}
 
     function setState(s) { try { opts.onState && opts.onState(s); } catch (e) {} }
     function fail(err) {
       if (fatal || closed) return;
       fatal = true;
+      /* Preserve any partial answer before the caller falls back:
+         a drop mid-sentence must not lose what was transcribed. */
+      flushCaptions();
       setState("error");
       try { opts.onError && opts.onError(err); } catch (e) {}
       teardown();
@@ -101,7 +128,7 @@
         var AC = window.AudioContext || window.webkitAudioContext;
         playCtx = new AC();
       }
-      if (playCtx.state === "suspended") playCtx.resume();
+      safeResume(playCtx);
       return playCtx;
     }
     function playPcm24(bytes) {
@@ -138,6 +165,10 @@
     /* ---------- mic ---------- */
     function sendAudioChunk(arrayBuffer) {
       if (!ws || ws.readyState !== 1 || !setupDone) return;
+      /* Network stall: dropping stale mic chunks beats queueing
+         them — a burst of old audio after recovery would confuse
+         turn detection and grow memory without bound. */
+      if (ws.bufferedAmount > 262144) return;
       var bytes = new Uint8Array(arrayBuffer);
       try {
         ws.send(JSON.stringify({
@@ -149,16 +180,40 @@
       return navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
       }).then(function (stream) {
+        /* Stopped (or failed) while the mic prompt was pending:
+           kill the tracks at once and build nothing — the mic
+           must never go live after the candidate left the round,
+           and a hanging worklet load must not keep it open. */
+        if (closed || fatal) {
+          try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+          return null;
+        }
         micStream = stream;
+        /* A stream with no audio track (virtual device gone, OS
+           routing oddity) would look live and hear nothing until
+           the inactivity timeout — fail into fallback at once. */
+        if (!stream.getAudioTracks || !stream.getAudioTracks().length) {
+          throw new Error("mic-unavailable");
+        }
+        /* Mic unplugged / permission revoked mid-round: fail into
+           the caller's text fallback at once instead of sitting
+           in a silent session until the inactivity timeout. */
+        stream.getAudioTracks().forEach(function (t) {
+          t.onended = function () { if (!closed && !fatal) fail(new Error("mic-ended")); };
+        });
+        /* A mute tapped while connecting (before the stream
+           existed) must still hold when the mic arrives. */
+        if (muted) stream.getAudioTracks().forEach(function (t) { t.enabled = false; });
         var AC = window.AudioContext || window.webkitAudioContext;
         micCtx = new AC();
-        if (micCtx.state === "suspended") micCtx.resume();
+        safeResume(micCtx);
         micSource = micCtx.createMediaStreamSource(stream);
         var useWorklet = !!(micCtx.audioWorklet && window.AudioWorkletNode);
         if (useWorklet) {
           var url = URL.createObjectURL(new Blob([WORKLET_SRC], { type: "application/javascript" }));
           return micCtx.audioWorklet.addModule(url).then(function () {
             URL.revokeObjectURL(url);
+            if (closed || fatal) return; /* stopped while the worklet loaded */
             micNode = new AudioWorkletNode(micCtx, "skillzify-mic");
             micNode.port.onmessage = function (ev) { sendAudioChunk(ev.data); };
             micSource.connect(micNode);
@@ -168,8 +223,18 @@
             sink.gain.value = 0;
             micNode.connect(sink);
             sink.connect(micCtx.destination);
+          }).catch(function () {
+            /* Worklet blocked (CSP/old browser): fall through to the
+               ScriptProcessor path instead of failing the round. */
+            try { URL.revokeObjectURL(url); } catch (e) {}
+            if (!closed && !fatal) startScriptProcessor();
           });
         }
+        startScriptProcessor();
+        return null;
+      });
+    }
+    function startScriptProcessor() {
         /* Fallback: ScriptProcessor (deprecated but universal). */
         scriptNode = micCtx.createScriptProcessor(4096, 1, 1);
         var ratio = micCtx.sampleRate / 16000, carry = [];
@@ -192,8 +257,6 @@
         sink2.gain.value = 0;
         scriptNode.connect(sink2);
         sink2.connect(micCtx.destination);
-        return null;
-      });
     }
 
     /* ---------- socket ---------- */
@@ -207,32 +270,53 @@
         ws = new WebSocket(WS_URL + "?access_token=" + opts.token);
       } catch (e) { fail(e); return; }
       ws.binaryType = "arraybuffer";
+      var sock = ws;
       setupTimer = setTimeout(function () {
-        if (!setupDone && !closed) fail(new Error("live-setup-timeout"));
+        if (sock !== ws || setupDone || closed || fatal) return;
+        /* A reconnect whose setup hangs is a drop, not a dead end:
+           retry it like one (handle permitting) instead of failing
+           the round on the first slow handshake. */
+        if (isReconnect && resumeHandle && reconnects < 3 && totalReconnects < 10) {
+          reconnects++; totalReconnects++;
+          var dead = ws; ws = null;
+          try { dead.close(1000); } catch (e) {}
+          flushPlayback();
+          setState("reconnecting");
+          reconnectTimer = setTimeout(function () { if (!closed) connect(true); }, 800 * reconnects);
+          return;
+        }
+        fail(new Error("live-setup-timeout"));
       }, 15000);
       ws.onopen = function () {
+        if (sock !== ws) return;
         var setup = { model: "models/" + opts.model };
         if (isReconnect && resumeHandle) setup.sessionResumption = { handle: resumeHandle };
-        try { ws.send(JSON.stringify({ setup: setup })); } catch (e) { fail(e); }
+        try { sock.send(JSON.stringify({ setup: setup })); } catch (e) { fail(e); }
       };
       ws.onmessage = function (ev) {
+        if (sock !== ws) return; /* stale socket from a goAway handover */
         var text = null;
         if (typeof ev.data === "string") text = ev.data;
         else if (ev.data instanceof ArrayBuffer) text = new TextDecoder().decode(ev.data);
         else if (ev.data && typeof ev.data.text === "function") {
-          ev.data.text().then(function (t) { handleFrame(t); });
+          ev.data.text().then(function (t) { if (sock === ws) handleFrame(t); });
           return;
         }
         if (text) handleFrame(text);
       };
       ws.onerror = function () { /* close handler decides */ };
       ws.onclose = function (ev) {
+        if (sock !== ws) return; /* old socket closing after goAway handover */
         clearTimeout(setupTimer);
         if (closed || fatal) return;
         /* Unexpected drop: reconnect with the resumption handle
-           (does not consume another token use), up to 3 tries. */
-        if (reconnects < 3 && ev.code !== 1008) {
-          reconnects++;
+           (does not consume another token use), up to 3 tries.
+           Without a handle there is nothing to resume and the
+           single-use token cannot start a new session, so fail
+           straight into the caller's text fallback instead of
+           burning retries on a token that cannot work. */
+        if (resumeHandle && reconnects < 3 && totalReconnects < 10 && ev.code !== 1008) {
+          reconnects++; totalReconnects++;
           flushPlayback();
           reconnectTimer = setTimeout(function () { if (!closed) connect(true); }, 800 * reconnects);
           setState("reconnecting");
@@ -259,15 +343,28 @@
         /* Server is about to close this socket (~10 min cap):
            reconnect now with the resumption handle so the
            conversation continues without a gap. */
-        if (!closed && resumeHandle) {
+        if (!closed && resumeHandle && totalReconnects < 10) {
           var old = ws;
           reconnects = 0;
+          totalReconnects++;
           connect(true);
           setTimeout(function () { try { old && old.close(1000); } catch (e) {} }, 1500);
         }
         return;
       }
+      if (msg.toolCallCancellation) {
+        /* The model cancelled a tool call (barge-in). Calls are
+           answered synchronously above, so there is nothing to
+           roll back here — the caller's unanswered guard stops a
+           re-issued next_question from skipping a question. */
+        return;
+      }
       if (msg.toolCall && Array.isArray(msg.toolCall.functionCalls)) {
+        /* Finalise pending captions FIRST: turnComplete can arrive
+           after the tool call, and the caller maps the candidate
+           caption onto the current question inside onTool — without
+           this flush the answer would be scored as empty. */
+        flushCaptions();
         var responses = msg.toolCall.functionCalls.map(function (fc) {
           var out = {};
           try { out = opts.onTool ? (opts.onTool(fc.name) || {}) : {}; } catch (e) { out = {}; }
@@ -286,7 +383,16 @@
       }
       if (sc.inputTranscription && typeof sc.inputTranscription.text === "string") {
         capMe += sc.inputTranscription.text;
-        emitCaption("me", capMe, false);
+        /* A finished candidate segment is final even if
+           turnComplete lags: hand it to the caller now so item
+           mapping and speaking time never wait on a later frame.
+           (Bot captions still finalise on turnComplete, so a
+           closing line is never cut short by early transcription.) */
+        if (sc.inputTranscription.finished) {
+          if (capMe) { emitCaption("me", capMe, true); capMe = ""; }
+        } else {
+          emitCaption("me", capMe, false);
+        }
       }
       if (sc.outputTranscription && typeof sc.outputTranscription.text === "string") {
         capBot += sc.outputTranscription.text;
@@ -299,25 +405,45 @@
           }
         });
       }
-      if (sc.turnComplete) {
-        if (capMe) { emitCaption("me", capMe, true); capMe = ""; }
-        if (capBot) { emitCaption("bot", capBot, true); capBot = ""; }
-      }
+      if (sc.generationComplete && capBot) { emitCaption("bot", capBot, true); capBot = ""; }
+      if (sc.turnComplete) flushCaptions();
     }
     function emitCaption(who, text, done) {
       try { opts.onCaption && opts.onCaption(who, text, done); } catch (e) {}
+    }
+    /* Candidate first: their answer precedes the interviewer's
+       reaction in the transcript and in the caller's item mapping. */
+    function flushCaptions() {
+      if (capMe) { emitCaption("me", capMe, true); capMe = ""; }
+      if (capBot) { emitCaption("bot", capBot, true); capBot = ""; }
     }
 
     function teardown() {
       clearTimeout(setupTimer);
       clearTimeout(reconnectTimer);
+      try {
+        if (typeof document !== "undefined" && document.removeEventListener) {
+          document.removeEventListener("visibilitychange", onVisibility);
+        }
+      } catch (e) {}
       flushPlayback();
+      /* Close the socket too: on a fatal error (e.g. setup timeout)
+         leaving it open leaks a live session the candidate has
+         already fallen back from. Null first so its close event
+         is ignored as stale. */
+      var sock = ws; ws = null;
+      try { if (sock && sock.readyState <= 1) sock.close(1000); } catch (e) {}
       try { if (micStream) micStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
       try { if (micNode) micNode.disconnect(); } catch (e) {}
       try { if (scriptNode) { scriptNode.onaudioprocess = null; scriptNode.disconnect(); } } catch (e) {}
       try { if (micSource) micSource.disconnect(); } catch (e) {}
-      try { if (micCtx) micCtx.close(); } catch (e) {}
-      try { if (playCtx) playCtx.close(); } catch (e) {}
+      [micCtx, playCtx].forEach(function (ctx) {
+        try {
+          if (!ctx) return;
+          var p = ctx.close();
+          if (p && typeof p.catch === "function") p.catch(function () {});
+        } catch (e) {}
+      });
       micStream = micCtx = micNode = micSource = scriptNode = playCtx = null;
     }
 
@@ -325,7 +451,7 @@
        socket second — opening the socket before the mic is ready
        risks the 120 s inactivity timeout. */
     startMic().then(function () {
-      if (closed) { teardown(); return; }
+      if (closed || fatal) { teardown(); return; }
       ensurePlayCtx();
       connect(false);
     }).catch(function (err) {
@@ -336,6 +462,7 @@
       stop: function () {
         if (closed) return;
         closed = true;
+        flushCaptions(); /* partial answer survives switch-to-text / end round */
         try { if (ws && ws.readyState <= 1) ws.close(1000); } catch (e) {}
         teardown();
         setState("ended");
@@ -350,6 +477,13 @@
         } catch (e) {}
       },
       muted: function () { return muted; },
+      /* Milliseconds of interviewer audio still queued to play, so
+         the caller can let a closing line finish before scoring
+         instead of truncating it mid-sentence. */
+      playbackMs: function () {
+        if (!playCtx || !nextPlayAt) return 0;
+        return Math.max(0, Math.round((nextPlayAt - playCtx.currentTime) * 1000));
+      },
       alive: function () { return !closed && !fatal; },
       /* Text nudge into the conversation (e.g. candidate tapped
          "move on"): the model hears it as candidate-side input. */

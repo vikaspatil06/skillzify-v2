@@ -400,14 +400,31 @@
     } catch (e) { return Promise.resolve(""); }
   }
   var LIVE = null; // active live-round state, or null
+  function liveClearCapTimers() {
+    if (LIVE && LIVE.capTimers) LIVE.capTimers.forEach(function (t) { clearTimeout(t); });
+    if (LIVE) LIVE.capTimers = [];
+  }
+  /* Ending/switching while the token fetch is still in flight must
+     abort it: otherwise the mint completes for a round nobody is
+     in and burns its reserved pool units (the server releases
+     units when it sees the client disconnect during mint). */
+  function liveAbortFetch(state) {
+    if (state && state.fetchCtrl) {
+      try { state.fetchCtrl.abort(); } catch (e) {}
+      state.fetchCtrl = null;
+    }
+  }
   function liveStop() {
+    liveClearCapTimers();
+    if (LIVE && LIVE.finishTimer) { clearTimeout(LIVE.finishTimer); LIVE.finishTimer = null; }
+    liveAbortFetch(LIVE);
     if (LIVE && LIVE.handle) { try { LIVE.handle.stop(); } catch (e) {} }
     LIVE = null;
   }
   function renderLiveComposer(stateText) {
     var el = $("iv-composer");
     if (!el || !S.session) return;
-    var muted = LIVE && LIVE.handle && LIVE.handle.muted();
+    var muted = LIVE && (LIVE.handle ? LIVE.handle.muted() : LIVE.mutedDesired);
     el.innerHTML =
       '<div class="iv-composer">' +
       '<p class="hint" id="iv-live-state" style="margin:0 0 8px">' + esc(stateText || "") + "</p>" +
@@ -420,14 +437,22 @@
       '<p class="hint" style="margin:6px 0 0">Speak naturally — you can interrupt the interviewer, and answer in English or Hindi. Nothing is recorded; only the transcript of your answers is kept, for scoring.</p>' +
       "</div>";
     $("iv-live-mute").addEventListener("click", function () {
-      if (!LIVE || !LIVE.handle) return;
-      LIVE.handle.setMuted(!LIVE.handle.muted());
+      if (!LIVE) return;
+      /* Tappable while still connecting: the choice is stored and
+         applied the moment the handle exists. */
+      if (LIVE.handle) LIVE.handle.setMuted(!LIVE.handle.muted());
+      else LIVE.mutedDesired = !LIVE.mutedDesired;
       renderLiveComposer(LIVE.stateText);
     });
     $("iv-live-next").addEventListener("click", function () {
-      if (!LIVE || !LIVE.handle) return;
-      LIVE.handle.sendText("[The candidate has finished this answer and asked to move to the next question. Call next_question now.]");
-      toast("Asked the interviewer to move on.");
+      if (!LIVE) return;
+      LIVE.moveOn = true; /* candidate-initiated: bypasses the unanswered guard */
+      if (LIVE.handle && LIVE.handle.sendText("[The candidate has finished this answer and asked to move to the next question. Call next_question now.]")) {
+        toast("Asked the interviewer to move on.");
+      } else {
+        LIVE.moveOnPending = true; /* sent as soon as the session is live */
+        toast("Still connecting — will move on as soon as the interviewer is live.");
+      }
     });
     $("iv-live-text").addEventListener("click", function () { liveFallback("You switched this round to text — your spoken answers so far are kept."); });
     $("iv-live-end").addEventListener("click", function () { liveFinishRound(); });
@@ -442,6 +467,13 @@
   function liveCaption(who, text, done) {
     var sess = S.session;
     if (!sess || !LIVE) return;
+    /* Empty/noise-only fragments must not create blank bubbles or
+       count as a bot turn (which would skew follow-up detection). */
+    if (!text || !text.trim()) {
+      if (done && who === "me") { LIVE.speechStartedAt = 0; LIVE.meBubble = -1; }
+      if (done && who === "bot") LIVE.botBubble = -1;
+      return;
+    }
     var idx = who === "bot" ? LIVE.botBubble : LIVE.meBubble;
     if (idx === -1 || !sess.transcript[idx] || sess.transcript[idx].who !== who) {
       sess.transcript.push({ who: who, text: text, tag: who === "bot" ? LIVE.botTag : "" });
@@ -457,6 +489,12 @@
     }
     if (!done) return;
     if (who === "bot") {
+      /* Closing line transcribed: score shortly after it finishes
+         playing instead of always waiting out the max timer. */
+      if (LIVE.ending) {
+        var remain = LIVE.handle && LIVE.handle.playbackMs ? LIVE.handle.playbackMs() : 0;
+        liveScheduleFinish(Math.max(1500, Math.min(9000, remain + 600)));
+      }
       LIVE.botBubble = -1;
       /* Guard: after next_question, the model's next turn must be the
          new question. If it asks a follow-up on the previous question
@@ -465,8 +503,15 @@
         var words = LIVE.expectQ.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(function (w) { return w.length >= 4; });
         var low = text.toLowerCase();
         var hits = words.filter(function (w) { return low.indexOf(w) !== -1; }).length;
-        if (!words.length || hits / words.length >= 0.25) {
+        /* A Hindi (Devanagari) rendering of the next question shares
+           no Latin words with the plan text — word overlap cannot
+           judge it, so accept it as the question instead of
+           misattributing it (and the reply) as a late follow-up. */
+        var devanagari = (text.match(/[\u0900-\u097F]/g) || []).length;
+        if (!words.length || hits / words.length >= 0.25 || devanagari >= 8) {
           LIVE.expectQ = null;
+          LIVE.botTurns++;
+          return; /* this turn IS the question, never a follow-up */
         } else if (text.indexOf("?") !== -1 && LIVE.prevItem) {
           LIVE.prevItem.fuQ = ((LIVE.prevItem.fuQ ? LIVE.prevItem.fuQ + " / " : "") + text.trim()).slice(0, 500);
           LIVE.lateFu = true;
@@ -475,12 +520,15 @@
         }
       }
       /* Bot turns after the question itself that contain a question
-         are follow-ups — recorded for the scoring payload. */
-      if (LIVE.botTurns > 0 && text.indexOf("?") !== -1) LIVE.fuQuestions.push(text.trim());
+         are follow-ups — recorded for the scoring payload. While
+         the question itself is still expected (greeting/preamble
+         turns before Q1), nothing is a follow-up yet. */
+      if (!LIVE.expectQ && LIVE.botTurns > 0 && text.indexOf("?") !== -1) LIVE.fuQuestions.push(text.trim());
       LIVE.botTurns++;
     } else {
       LIVE.meBubble = -1;
       var seg = text.trim();
+      if (!seg) LIVE.speechStartedAt = 0; /* noise-only caption: no answer, no timing */
       if (seg) {
         if (LIVE.lateFu && LIVE.prevItem) {
           LIVE.prevItem.fuAnswer = ((LIVE.prevItem.fuAnswer || "") + " " + seg).trim();
@@ -503,7 +551,16 @@
     item.answer = LIVE.answerParts.join(" ").trim();
     item.fuQ = LIVE.fuQuestions.join(" / ").slice(0, 500);
     item.fuAnswer = LIVE.fuAnswerParts.join(" ").trim();
-    item.viaVoice = true;
+    /* Count an in-progress spoken segment too (finalise can run
+       mid-sentence on switch-to-text / end round). viaVoice only
+       when speech actually produced this answer — a round that
+       fell back to text before any speech must not inflate the
+       voice analytics for a typed answer. */
+    if (LIVE.speechStartedAt) {
+      LIVE.speakingMs += Math.max(0, Date.now() - LIVE.speechStartedAt);
+      LIVE.speechStartedAt = 0;
+    }
+    item.viaVoice = !!(item.answer || item.fuAnswer || LIVE.speakingMs > 0);
     item.voiceMs = LIVE.speakingMs;
     item.answerMs = LIVE.questionStartedAt ? Date.now() - LIVE.questionStartedAt : 0;
     item.skipped = !item.answer && !item.fuAnswer;
@@ -518,8 +575,15 @@
     LIVE.speechStartedAt = 0;
     LIVE.finalisedFor = null;
     LIVE.lateFu = false;
+    LIVE.moveOn = false;
+    LIVE.moveOnPending = false;
     LIVE.questionStartedAt = Date.now();
     var round = currentRound(), item = currentItem();
+    /* The bot turn that asks this question must be recognised as
+       the question itself (not a follow-up) — including question 1,
+       where a greeting split into its own turn would otherwise make
+       Q1 look like a follow-up on itself. */
+    LIVE.expectQ = item ? item.q : null;
     LIVE.botTag = round && item
       ? (round.persona ? round.persona.name + " · " + round.persona.role : round.label + " · " + (TOPIC_LABEL[item.topic] || item.topic))
       : "";
@@ -527,7 +591,22 @@
   function liveTool(name) {
     var sess = S.session, round = currentRound();
     if (!sess || !round || !LIVE) return { ok: false };
+    /* Guard against the model advancing before the candidate has
+       answered (seen in staging E2E) or double-calling and skipping
+       a question. Candidate "move on", any transcribed answer, or
+       90 s on the question all release the guard. */
+    var answered = LIVE.answerParts.length || LIVE.fuAnswerParts.length || LIVE.speechStartedAt;
+    var waited = LIVE.questionStartedAt && Date.now() - LIVE.questionStartedAt > 90000;
     if (name === "next_question") {
+      if (LIVE.ending) return { roundComplete: true, instruction: "Time for this round is up. Call end_round now, then say a brief, neutral closing line." };
+      /* Double-call after the final question: answer round-complete
+         again without advancing past the end of the plan. */
+      if (sess.ii >= round.items.length) {
+        return { roundComplete: true, instruction: "That was the final question. Call end_round now, then say a brief, neutral closing line." };
+      }
+      if (!answered && !LIVE.moveOn && !waited && sess.ii < round.items.length) {
+        return { ok: false, instruction: "The candidate has not answered the current question yet. Do not move on. Briefly repeat or rephrase the current question, then wait silently for their answer." };
+      }
       LIVE.prevItem = currentItem();
       liveFinaliseItem();
       sess.ii++;
@@ -537,37 +616,72 @@
       }
       liveResetQuestion();
       var item = currentItem();
-      LIVE.expectQ = item.q;
       return { nextQuestion: item.q, questionNumber: sess.ii + 1, totalQuestions: round.items.length, instruction: "Ask this question now as your very next spoken turn. Do not ask any follow-up on the previous question." };
     }
     if (name === "end_round") {
+      if (LIVE.ending) { liveScheduleFinish(6000); return { ok: true }; } /* cap wrap-up: still finish promptly */
+      if (sess.ii < round.items.length - 1 && !LIVE.ending) {
+        return { ok: false, instruction: "There are still questions left in this round. Do not end the round. Call next_question when the candidate has finished answering." };
+      }
+      if (sess.ii === round.items.length - 1 && !answered && !LIVE.moveOn && !waited && !LIVE.ending) {
+        return { ok: false, instruction: "The candidate has not answered the final question yet. Do not end the round. Briefly repeat or rephrase it, then wait silently for their answer." };
+      }
       liveFinaliseItem();
       LIVE.ending = true;
       liveSetState("🎙️ Round complete — scoring…");
-      /* Let the closing line play, then score the round. */
-      setTimeout(function () { if (LIVE && LIVE.ending) liveFinishRound(); }, 6000);
+      /* Let the closing line play, then score the round. Identity
+         check: a later round's LIVE must never be finished by
+         this round's timer. */
+      liveScheduleFinish(8000); /* max wait; closing caption shortens it */
       return { ok: true };
     }
     return { ok: false };
   }
+  function liveScheduleFinish(delay) {
+    if (!LIVE) return;
+    var myLive = LIVE, at = Date.now() + delay;
+    /* A later, sooner deadline replaces the pending one (closing
+       caption / connection error must beat the 8 s max wait); a
+       later deadline never extends it. */
+    if (myLive.finishTimer && myLive.finishAt <= at) return;
+    if (myLive.finishTimer) clearTimeout(myLive.finishTimer);
+    myLive.finishAt = at;
+    myLive.finishTimer = setTimeout(function () {
+      if (LIVE === myLive) liveFinishRound();
+    }, delay);
+  }
   function liveFinishRound() {
     if (!S.session) { liveStop(); return; }
+    if (!LIVE || LIVE.finishing) return; /* double End-round tap / timer race */
+    LIVE.finishing = true;
+    if (LIVE.finishTimer) { clearTimeout(LIVE.finishTimer); LIVE.finishTimer = null; }
+    liveAbortFetch(LIVE);
+    liveClearCapTimers();
+    /* Stop first: it flushes any partial caption into LIVE, then
+       finalise so that speech is part of the scored answer. */
+    if (LIVE && LIVE.handle) { try { LIVE.handle.stop(); } catch (e) {} }
     liveFinaliseItem();
     var round = currentRound();
     if (round) round.liveDone = true;
-    liveStop();
+    LIVE = null;
     endRound();
   }
   function liveFallback(message) {
+    if (!LIVE || LIVE.finishing) return;
+    LIVE.finishing = true;
+    if (LIVE.finishTimer) { clearTimeout(LIVE.finishTimer); LIVE.finishTimer = null; }
     var sess = S.session, round = currentRound();
+    liveAbortFetch(LIVE);
+    liveClearCapTimers();
+    if (LIVE && LIVE.handle) { try { LIVE.handle.stop(); } catch (e) {} }
     liveFinaliseItem();
-    liveStop();
+    LIVE = null;
     if (!sess || !round) return;
     round.liveFallback = true;
     if (message) pushSys(message);
     /* Continue this round in the existing text flow from the
        current unanswered item. */
-    while (sess.ii < round.items.length && typeof round.items[sess.ii].answer === "string" && round.items[sess.ii].answer) sess.ii++;
+    while (sess.ii < round.items.length && ((typeof round.items[sess.ii].answer === "string" && round.items[sess.ii].answer) || round.items[sess.ii].fuAnswer)) sess.ii++;
     if (sess.ii >= round.items.length) { endRound(); return; }
     sess.phase = "main";
     askCurrent();
@@ -578,17 +692,34 @@
     sess.phase = "live";
     LIVE = {
       handle: null, stateText: "🎙️ Connecting to your interviewer… allow microphone access if asked.",
-      botBubble: -1, meBubble: -1, lastCaptionRender: 0, ending: false
+      botBubble: -1, meBubble: -1, lastCaptionRender: 0, ending: false,
+      mutedDesired: false, moveOnPending: false, capTimers: []
     };
+    /* Identity guard for every async step below: if the candidate
+       ends/switches this round while the token is in flight and a
+       later round starts its own live session, this round's late
+       token/callbacks must not hijack the new round's LIVE. */
+    var myLive = LIVE;
     liveResetQuestion();
     renderProgress();
     renderLiveComposer(LIVE.stateText);
     var minutes = Math.max(5, Math.min(15, Math.round(round.items.length * 2.5)));
     liveIdToken().then(function (tok) {
-      if (!S.session || !LIVE) return;
+      if (!S.session || LIVE !== myLive) return;
+      /* The token server can be asleep (free-tier cold start), so
+         say so instead of hanging on "Connecting…", and never wait
+         forever: after 60 s the round falls back to text. */
+      var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+      myLive.fetchCtrl = ctrl; /* end/switch-to-text aborts the mint */
+      var wakeTimer = setTimeout(function () {
+        if (LIVE === myLive && !myLive.handle) liveSetState("🎙️ Waking your interviewer up — this can take up to a minute…");
+      }, 8000);
+      var abortTimer = setTimeout(function () { if (ctrl) { try { ctrl.abort(); } catch (e) {} } }, 60000);
+      var doneFetch = function () { clearTimeout(wakeTimer); clearTimeout(abortTimer); if (myLive.fetchCtrl === ctrl) myLive.fetchCtrl = null; };
       return fetch(liveApiBase() + "/api/interview-live-token", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: ctrl ? ctrl.signal : undefined,
         body: JSON.stringify({
           token: tok || "",
           round: {
@@ -604,46 +735,93 @@
             voice: liveVoiceFor(round)
           }
         })
-      }).then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); });
+      }).then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); })
+        .then(function (out) { doneFetch(); return out; }, function (err) { doneFetch(); throw err; });
     }).then(function (res) {
-      if (!S.session || !LIVE) return;
-      if (!res || !res.data || !res.data.ok || !res.data.token) {
+      if (!S.session || LIVE !== myLive) return;
+      if (!res || !res.data || !res.data.ok || !res.data.token || !res.data.model) {
         var code = res && res.data && res.data.code;
         if (code === "POOL_CAP") { sess.aiDead = true; pushSys(POOL_MSG); }
-        liveFallback(code === "POOL_CAP" ? null : "The live interviewer could not start just now — continuing this round in text. Your questions and scoring are unchanged.");
+        if (code === "DAILY_CAP") { sess.aiDead = true; pushSys(res.data.error || POOL_MSG); }
+        liveFallback((code === "POOL_CAP" || code === "DAILY_CAP") ? null : "The live interviewer could not start just now — continuing this round in text. Your questions and scoring are unchanged.");
         return;
       }
       sess.aiCalls++;
-      LIVE.handle = window.SkillzifyLive.start({
+      myLive.handle = window.SkillzifyLive.start({
         token: res.data.token,
         model: res.data.model,
         onState: function (state) {
-          if (!LIVE) return;
-          if (state === "live") liveSetState("🔴 Live — your interviewer is listening. Speak when ready.");
+          if (LIVE !== myLive) return;
+          if (state === "live") {
+            sess.liveUsed = true; /* report may call this Live Voice only if a session truly went live */
+            liveSetState("🔴 Live — your interviewer is listening. Speak when ready.");
+            if (myLive.moveOnPending) {
+              myLive.moveOnPending = false;
+              myLive.handle.sendText("[The candidate has finished this answer and asked to move to the next question. Call next_question now.]");
+            }
+            if (myLive.wrapUpPending) {
+              myLive.wrapUpPending = false;
+              myLive.handle.sendText("[Time for this round is nearly up. Thank the candidate briefly, call end_round now, then say a brief, neutral closing line.]");
+            }
+          }
           else if (state === "reconnecting") liveSetState("🎙️ Connection hiccup — reconnecting…");
           else if (state === "connecting") liveSetState("🎙️ Connecting to your interviewer…");
         },
         onCaption: function (who, text, done) {
-          if (who === "me" && !done && LIVE && !LIVE.speechStartedAt) LIVE.speechStartedAt = Date.now();
+          if (LIVE !== myLive) return;
+          /* Only real transcribed words start the speaking clock —
+             an empty/noise fragment must not inflate voiceMs. */
+          if (who === "me" && !done && text && text.trim() && !myLive.speechStartedAt) myLive.speechStartedAt = Date.now();
           liveCaption(who, text, done);
         },
-        onTool: liveTool,
+        onTool: function (name) {
+          if (LIVE !== myLive) return { ok: false };
+          return liveTool(name);
+        },
         onError: function (err) {
-          if (!S.session || !LIVE || LIVE.ending) return;
+          if (!S.session || LIVE !== myLive) return;
+          if (myLive.ending) { liveScheduleFinish(500); return; }
           var msg = err && err.message === "mic-denied"
             ? "Microphone access was blocked, so this round continues in text. Allow the mic in your browser to use Live Voice next time."
+            : err && err.message === "mic-ended"
+            ? "Your microphone stopped mid-round, so this round continues in text. Your spoken answers so far are kept."
+            : err && err.message === "mic-unavailable"
+            ? "No working microphone was found, so this round continues in text. Check your mic and try Live Voice next time."
             : "The live connection dropped — continuing this round in text. Your spoken answers so far are kept.";
           liveFallback(msg);
         }
       });
+      if (myLive.mutedDesired) myLive.handle.setMuted(true);
+      /* Session-length cap (plan §6): pool units were reserved for
+         the planned minutes, so the round wraps up politely at
+         planned+5 and is scored at planned+10 even if the model
+         never calls end_round — a started round still always
+         finishes, it just cannot run unbounded on one reservation. */
+      myLive.capTimers = [
+        setTimeout(function () {
+          if (LIVE !== myLive || myLive.ending) return;
+          myLive.ending = true;
+          liveSetState("🎙️ Time for this round is nearly up — wrapping up…");
+          /* If the socket is mid-reconnect the nudge cannot go
+             out now — queue it for the moment the session is live
+             again instead of silently waiting for the hard cap. */
+          if (!myLive.handle || !myLive.handle.sendText("[Time for this round is nearly up. Thank the candidate briefly, call end_round now, then say a brief, neutral closing line.]")) {
+            myLive.wrapUpPending = true;
+          }
+        }, (minutes + 5) * 60000),
+        setTimeout(function () {
+          if (LIVE === myLive) liveFinishRound();
+        }, (minutes + 10) * 60000)
+      ];
     }).catch(function () {
-      if (!S.session || !LIVE) return;
+      if (!S.session || LIVE !== myLive) return;
       liveFallback("The live interviewer could not start just now — continuing this round in text. Your questions and scoring are unchanged.");
     });
   }
 
   function renderSetup() {
     clearTimers();
+    liveStop(); /* never leave a live mic/session running into setup */
     S.session = null;
     var p = S.profile, c = S.config;
     var hist = storeGet(HISTORY_KEY, []);
@@ -1492,6 +1670,13 @@
     S.resumeAiCalls = 0;
     renderSession();
     var c = S.session.config;
+    /* Live chosen on a supported browser but started on one
+       without mic/WebAudio (config persists): downgrade honestly
+       to Text instead of promising a spoken round that cannot
+       happen and labelling the report Live Voice. */
+    var liveDowngraded = false;
+    if (c.mode === "Live" && !liveSupported()) { c.mode = "Text"; liveDowngraded = true; }
+    var anyLiveRound = rounds.some(function (r) { return liveEligible(r); });
     var scope = c.type === "Mixed" ? "technical questions, a project defense, a live coding round, and an HR conversation" : c.type === "Technical" ? "technical questions" : c.type === "Coding" ? "live coding problems" : c.type === "Project" ? "a deep-dive defense of one of your projects" : c.type === "Panel" ? "a panel interview — three interviewers in one sitting: a technical lead, a hiring manager and an HR manager" : c.type === "Full Drive" ? "a full placement drive: an aptitude test, then technical, coding and HR rounds — score below the " + (c.driveThreshold || 40) + " pass mark in any round and the drive ends there, just like the real thing" : c.type === "Group Discussion" ? "a group discussion with three other participants" : "an HR conversation";
     var co = companyById(c.company);
     S.session.companyName = co ? co.name : "";
@@ -1509,7 +1694,9 @@
     if (!firstLive) pushBot(intro, "Welcome");
     if (co) pushSys("🏢 " + co.name + " simulation — " + co.note + " " + (BANK.simDisclaimer || ""));
     if (c.mode === "Voice") pushSys("🎤 Voice mode is on: questions are read aloud, and you can answer with the mic button (the transcript stays editable before you send it).");
-    if (c.mode === "Live") pushSys("🎙️ Live Voice is on: this is a spoken conversation — allow microphone access, answer out loud in English or Hindi, and interrupt the interviewer any time. Coding and aptitude rounds stay on screen.");
+    if (liveDowngraded) pushSys("🎙️ Live Voice needs a browser with microphone access, so this interview continues in text. Your questions and scoring are unchanged.");
+    else if (c.mode === "Live" && anyLiveRound) pushSys("🎙️ Live Voice is on: this is a spoken conversation — allow microphone access, answer out loud in English or Hindi, and interrupt the interviewer any time. Coding and aptitude rounds stay on screen.");
+    else if (c.mode === "Live") pushSys("🎙️ This interview type has no spoken round, so Live Voice does not apply here — everything stays on screen.");
     if (first.persona && !firstLive) pushBot(first.persona.intro, first.persona.name + " · " + first.persona.role);
     if (first.kind === "gd" && first.gdTopic) {
       pushBot("Today's topic: \"" + first.gdTopic.title + "\"\n\n" + first.gdTopic.brief + "\n\nThe three participants will open, then it's your turn — contribute at least twice, take a clear position, and build on what others say.", "Moderator");
@@ -2206,7 +2393,10 @@
       scoring: anyAi && anyOffline ? "mixed" : anyAi ? "ai" : "offline",
       resumeUsed: sess.resumeUsed,
       company: sess.config.company || "", companyName: sess.companyName || "",
-      mode: sess.config.mode || "Text",
+      /* A Live interview that fell back before any session went
+         live (mic blocked, pool full, no spoken round) was really
+         a text interview — label the report/history that way. */
+      mode: (sess.config.mode === "Live" && !sess.liveUsed) ? "Text" : (sess.config.mode || "Text"),
       jdPct: typeof sess.jdPct === "number" ? sess.jdPct : null,
       drive: sess.driveOutcome || null,
       comm: commAggregate(itemsOut)
