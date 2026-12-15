@@ -1,7 +1,6 @@
-# Skillzify web checks — prepared for Vikas to add in the GitHub web UI
-# as .github/workflows/web-ci.yml (the GitHub App cannot create or edit
-# workflow files; the Android APK workflow was added the same way).
-# It runs the self-contained checks in ci/check.cjs on every push.
+# Skillzify web checks — runs on every push to main and on PRs.
+# (Edited via the GitHub web UI: the GitHub App cannot edit
+# workflow files.)
 name: Web checks
 
 on:
@@ -16,5 +15,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
+          cache: npm
+      - run: npm ci
       - run: node ci/check.cjs
+      - run: node ci/xp-ledger-test.cjs
