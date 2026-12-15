@@ -48,6 +48,12 @@
   };
   var CACHE_KEY = "skillzify_site_config_v1";
   var ADMIN_FLAG = "skillzify_is_admin";
+  /* Special access (15 Dec 2026): emails the admin granted gate
+     bypass to — they can use the site while it is OFF. The flag
+     caches the server's yes for one email so an off page opens
+     instantly; the server re-verifies in the background and the
+     flag is cleared the moment it says no. */
+  var ACCESS_FLAG = "skillzify_access_email";
   var ADMIN_EMAIL = "patil.vikas6306@gmail.com";
   var DEFAULT_MESSAGE = "An update is on the way — we'll be back soon.";
   /* The Firebase web API key is PUBLIC BY DESIGN (see auth.js) —
@@ -124,6 +130,47 @@
       if (u && String(u.email || "").trim().toLowerCase() === ADMIN_EMAIL) return true;
     } catch (e) {}
     return false;
+  }
+  function currentEmail() {
+    try {
+      var A = window.SkillzifyAuth;
+      var u = A && typeof A.currentUser === "function" ? A.currentUser() : null;
+      return u ? String(u.email || "").trim().toLowerCase() : "";
+    } catch (e) { return ""; }
+  }
+  function hasAccess() {
+    if (isAdmin()) return true;
+    try {
+      var flagged = window.localStorage.getItem(ACCESS_FLAG) || "";
+      if (!flagged) return false;
+      var email = currentEmail();
+      /* Before auth loads, trust the cached yes (same as the admin
+         flag); once the user is known it must be the same email. */
+      return !email || email === flagged;
+    } catch (e) { return false; }
+  }
+  var accessChecking = false;
+  function verifyAccess() {
+    if (accessChecking || isAdmin()) return;
+    var A = window.SkillzifyAuth;
+    if (!A || typeof A.idToken !== "function" || !currentEmail()) return;
+    accessChecking = true;
+    A.idToken().then(function (tok) {
+      if (!tok) { accessChecking = false; return null; }
+      return fetch(BASE + "/api/site-access", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: tok })
+      }).then(function (r) { return r.ok ? r.json() : null; });
+    }).then(function (j) {
+      accessChecking = false;
+      if (!j || !j.ok) return;
+      try {
+        if (j.allowed) window.localStorage.setItem(ACCESS_FLAG, currentEmail());
+        else window.localStorage.removeItem(ACCESS_FLAG);
+      } catch (e) {}
+      apply();
+    }).catch(function () { accessChecking = false; });
   }
   function resolveMessage(mode) {
     if (mode === "page" && cur.pageMessages[PAGE]) return cur.pageMessages[PAGE];
@@ -224,8 +271,8 @@
     b.id = "so-banner";
     var span = document.createElement("span");
     span.textContent = siteOff()
-      ? "⚠ The whole site is OFF for learners — you're seeing it as admin."
-      : "⚠ This page is OFF for learners — you're seeing it as admin.";
+      ? "⚠ The whole site is OFF for learners — you're seeing it with special access."
+      : "⚠ This page is OFF for learners — you're seeing it with special access.";
     var a = document.createElement("a");
     a.href = SK_PG + "admin.html";
     a.textContent = "Open Page controls";
@@ -267,7 +314,7 @@
           if (bn) bn.remove();
           bn = buildBanner();
           bn.setAttribute("data-sig", desired.sig);
-          document.body.appendChild(bn);
+          document.body.insertBefore(bn, document.body.firstChild);
         }
       } else {
         if (ov) ov.remove();
@@ -279,7 +326,7 @@
   function apply() {
     try {
       if (!cur) desired = { kind: "none", sig: "" };
-      else if (isAdmin()) {
+      else if (hasAccess()) {
         desired = isOff()
           ? { kind: "banner", sig: "banner:" + (siteOff() ? "site" : "page"), mode: siteOff() ? "site" : "page" }
           : { kind: "none", sig: "" };
@@ -350,7 +397,7 @@
       if (A && typeof A.onAuthChange === "function") {
         if (!authHooked) {
           authHooked = true;
-          A.onAuthChange(function () { apply(); });
+          A.onAuthChange(function () { apply(); verifyAccess(); });
         }
         return;
       }

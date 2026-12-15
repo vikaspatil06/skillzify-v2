@@ -1022,6 +1022,88 @@ app.post("/api/admin/site-config", async (req, res) => {
   await siteSaveState(state);
   res.json(Object.assign({ ok: true }, state));
 });
+/* ---------------- Special access list (15 Dec 2026) ----------------
+   Owner's feature: from the admin page he can grant named people
+   admin-like access to the SITE ITSELF — they can use every page
+   even while the master switch or a page switch is OFF. This is
+   gate bypass only: it grants no admin-page access, no AI reserve,
+   no other power. The list lives in its own Firestore doc,
+   siteAccess/list — deliberately NOT under siteConfig/, whose docs
+   are publicly readable for the gate; no client rule matches
+   siteAccess, so only this server (Admin SDK) can read it, and the
+   emails are never exposed publicly. The gate asks POST
+   /api/site-access with the visitor's verified ID token and gets
+   back a yes/no for that one person. */
+var ACCESS_COLLECTION = "siteAccess";
+var ACCESS_DOC = "list";
+var accessMem = null;
+function accessSanitize(raw) {
+  var out = [];
+  var list = raw && Array.isArray(raw.emails) ? raw.emails : [];
+  list.forEach(function (e) {
+    var v = String(e || "").trim().toLowerCase();
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) && out.indexOf(v) === -1 && out.length < 100) out.push(v);
+  });
+  return out;
+}
+async function accessLoad() {
+  initCapStore();
+  if (capStore === "firestore" && capDb) {
+    try {
+      var snap = await capDb.collection(ACCESS_COLLECTION).doc(ACCESS_DOC).get();
+      if (snap.exists) { accessMem = accessSanitize(snap.data()); return accessMem; }
+      return [];
+    } catch (e) {
+      console.log("[access] Firestore read failed, using in-memory list: " + (e && e.message ? e.message : e));
+    }
+  }
+  return accessMem ? accessMem.slice() : [];
+}
+async function accessSave(emails, by) {
+  accessMem = emails;
+  initCapStore();
+  if (capStore === "firestore" && capDb) {
+    try {
+      await capDb.collection(ACCESS_COLLECTION).doc(ACCESS_DOC).set({
+        emails: emails, updatedAt: new Date().toISOString(), updatedBy: by
+      });
+    } catch (e) {
+      console.log("[access] Firestore write failed, list kept in memory only: " + (e && e.message ? e.message : e));
+    }
+  }
+}
+// GET /api/admin/access-list — admin only: the full list for editing.
+app.get("/api/admin/access-list", async (req, res) => {
+  var ident = await requireSiteAdmin(req, res);
+  if (!ident) return;
+  res.json({ ok: true, emails: await accessLoad() });
+});
+// POST /api/admin/access-list — admin only: replace the whole list
+// { emails: [...] }. Every entry must be a valid email; one bad
+// entry rejects the save so a typo never silently drops a person.
+app.post("/api/admin/access-list", async (req, res) => {
+  var ident = await requireSiteAdmin(req, res);
+  if (!ident) return;
+  var body = req.body || {};
+  if (!Array.isArray(body.emails)) {
+    return res.status(400).json({ ok: false, error: "emails must be a list.", code: "BAD_LIST" });
+  }
+  var cleaned = accessSanitize(body);
+  if (cleaned.length !== body.emails.length) {
+    return res.status(400).json({ ok: false, error: "One of those entries is not a valid email (or is a duplicate). Nothing was saved.", code: "BAD_EMAIL" });
+  }
+  await accessSave(cleaned, ident.email);
+  res.json({ ok: true, emails: cleaned });
+});
+// POST /api/site-access — the gate's yes/no for ONE signed-in
+// visitor, from their verified token. Never returns the list.
+app.post("/api/site-access", async (req, res) => {
+  var ident = await resolveIdentity(req, req.body || null, {});
+  if (!ident.uid || !ident.email) return res.json({ ok: true, allowed: false });
+  if (ident.email === ADMIN_EMAIL) return res.json({ ok: true, allowed: true, admin: true });
+  var emails = await accessLoad();
+  res.json({ ok: true, allowed: emails.indexOf(ident.email) !== -1 });
+});
 /* ---------------- mode definitions ---------------- */
 const tutorStyle =
   "You are a friendly Python tutor for a beginner student. " +

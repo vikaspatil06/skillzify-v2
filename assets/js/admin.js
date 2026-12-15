@@ -105,7 +105,9 @@
             loadCommunity();
             wireSiteControls();
             wireErrors();
+            wireAccess();
             scLoad();
+            acLoad();
           })
           .catch(function () { loading = false; show("unavailable"); });
       });
@@ -456,6 +458,90 @@
         var patch = { pageMessages: {} };
         patch.pageMessages[f] = input ? input.value : "";
         scPost(patch, (SC_NAMES[f] || f) + " message saved.");
+      }
+    });
+  }
+
+  /* ---------------- Special access list ----------------
+     Emails that may use the site while it is OFF (gate bypass
+     only). Data: GET/POST /api/admin/access-list, admin token
+     required; every add/remove saves the whole list at once. */
+  var acEmails = [];
+  var acWired = false;
+  function acStatus(t, isErr) {
+    var s = el("ac-status");
+    if (!s) return;
+    s.textContent = t || "";
+    s.style.color = isErr ? "var(--danger)" : "";
+  }
+  function acRender() {
+    var box = el("ac-list");
+    if (!box) return;
+    if (!acEmails.length) {
+      box.innerHTML = '<span class="hint">Nobody yet — only you can use the site while it is off.</span>';
+      return;
+    }
+    box.innerHTML = acEmails.map(function (e) {
+      return '<span class="chip" style="display:inline-flex;align-items:center;gap:7px;padding:5px 6px 5px 11px">' +
+        esc(e) +
+        '<button type="button" class="ac-remove" data-email="' + esc(e) + '" aria-label="Remove ' + esc(e) + '" ' +
+        'style="border:none;background:var(--bg-soft);color:var(--danger);border-radius:999px;width:20px;height:20px;cursor:pointer;font-weight:800;line-height:1">×</button></span>';
+    }).join("");
+  }
+  function acLoad() {
+    return idToken().then(function (tok) {
+      return fetch(BASE + "/api/admin/access-list?token=" + encodeURIComponent(tok || ""))
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d || !d.ok) { acStatus("Could not load the access list.", true); return; }
+          acEmails = Array.isArray(d.emails) ? d.emails : [];
+          acRender();
+          acStatus(acEmails.length + " person(s) with special access.");
+        })
+        .catch(function () { acStatus("Could not load the access list.", true); });
+    });
+  }
+  function acSave(next, msg) {
+    return idToken().then(function (tok) {
+      return fetch(BASE + "/api/admin/access-list", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: tok || "", emails: next })
+      }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (out) {
+          if (!out.ok || !out.d || !out.d.ok) {
+            acStatus((out.d && out.d.error) || "Save failed — nothing changed.", true);
+            acRender();
+            return;
+          }
+          acEmails = out.d.emails || [];
+          acRender();
+          acStatus(msg);
+        })
+        .catch(function () { acStatus("Save failed — nothing changed.", true); acRender(); });
+    });
+  }
+  function wireAccess() {
+    var card = el("access-card");
+    if (!card || acWired) return;
+    acWired = true;
+    el("ac-add").addEventListener("click", function () {
+      var input = el("ac-email");
+      var email = String(input.value || "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { acStatus("Enter a valid email first.", true); return; }
+      if (acEmails.indexOf(email) !== -1) { acStatus(email + " already has access."); return; }
+      input.value = "";
+      acSave(acEmails.concat([email]), email + " can now use the site while it is off.");
+    });
+    el("ac-email").addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") { ev.preventDefault(); el("ac-add").click(); }
+    });
+    card.addEventListener("click", function (ev) {
+      var t = ev.target;
+      if (t && t.classList && t.classList.contains("ac-remove")) {
+        var email = t.getAttribute("data-email");
+        if (!window.confirm("Remove special access for " + email + "? They will see the offline screen like everyone else.")) return;
+        acSave(acEmails.filter(function (e) { return e !== email; }), email + " removed.");
       }
     });
   }
