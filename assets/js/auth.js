@@ -130,7 +130,10 @@
       "auth/too-many-requests": "Too many attempts — please wait a bit and try again.",
       "auth/network-request-failed": "Network error. Check your connection and try again.",
       "auth/operation-not-allowed": "Email/password sign-in is not enabled yet.",
-      "auth/unauthorized-domain": "This site is not authorized for sign-in yet."
+      "auth/unauthorized-domain": "This site is not authorized for sign-in yet.",
+      "auth/popup-closed-by-user": "Google sign-in was closed before finishing — try again.",
+      "auth/cancelled-popup-request": "Google sign-in was interrupted — try again.",
+      "auth/account-exists-with-different-credential": "This email already has a Skillzify account with a password — log in with your password below."
     };
     return map[code] || "Something went wrong. Please try again.";
   }
@@ -184,6 +187,30 @@
       fbUser = auth.currentUser;
       return { ok: true, user: toUser(fbUser) };
     }).catch(function (err) { return { ok: false, error: friendly(err) }; });
+  }
+
+  /* Direct Google sign-in (15 Dec 2026, owner's order): one tap,
+     no Skillzify password to remember or leak. Popup first;
+     browsers that block popups fall back to a full-page redirect
+     (the auth-state listener completes sign-in on return). */
+  function loginWithGoogle() {
+    if (!auth || typeof firebase === "undefined" || !firebase.auth) {
+      return Promise.resolve({ ok: false, error: "Sign-in service unavailable. Check your connection." });
+    }
+    var provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    return auth.signInWithPopup(provider).then(function () {
+      fbUser = auth.currentUser;
+      return { ok: true, user: toUser(fbUser) };
+    }).catch(function (err) {
+      var code = err && err.code ? err.code : "";
+      if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+        return auth.signInWithRedirect(provider).then(function () {
+          return { ok: true, redirecting: true, user: null };
+        }).catch(function (e2) { return { ok: false, error: friendly(e2) }; });
+      }
+      return { ok: false, error: friendly(err) };
+    });
   }
 
   function logoutUser() {
@@ -244,6 +271,22 @@
       loginForm.style.display = which === "login" ? "block" : "none";
       regForm.style.display = which === "register" ? "block" : "none";
     }
+    var googleBtn = document.getElementById("google-signin");
+    if (googleBtn) googleBtn.addEventListener("click", function () {
+      googleBtn.disabled = true;
+      googleBtn.style.opacity = ".6";
+      loginWithGoogle().then(function (r) {
+        googleBtn.disabled = false;
+        googleBtn.style.opacity = "";
+        if (r.ok && !r.redirecting) {
+          toast("Welcome, " + r.user.name.split(" ")[0] + "! \uD83C\uDF89", "success");
+          setTimeout(function () { location.href = nextTarget() || pgHref("dashboard.html"); }, 700);
+        } else if (!r.ok) {
+          toast(r.error, "error");
+        }
+      });
+    });
+
     loginTab.addEventListener("click", function () { show("login"); });
     regTab.addEventListener("click", function () { show("register"); });
 
@@ -314,6 +357,7 @@
   window.SkillzifyAuth = {
     registerUser: registerUser,
     loginUser: loginUser,
+    loginWithGoogle: loginWithGoogle,
     logoutUser: logoutUser,
     currentUser: currentUser,
     idToken: idToken,
