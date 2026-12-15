@@ -793,9 +793,12 @@
       if (!S.session || LIVE !== myLive) return;
       if (!res || !res.data || !res.data.ok || !res.data.token || !res.data.model) {
         var code = res && res.data && res.data.code;
-        if (code === "POOL_CAP") { sess.aiDead = true; pushSys(POOL_MSG); }
-        if (code === "DAILY_CAP") { sess.aiDead = true; pushSys(res.data.error || POOL_MSG); }
-        liveFallback((code === "POOL_CAP" || code === "DAILY_CAP") ? null : "The live interviewer could not start just now — continuing this round in text. Your questions and scoring are unchanged.");
+        /* Live Voice has its own minute budget (15 Dec 2026):
+           LIVE_POOL_CAP / LIVE_DAILY_CAP mean voice minutes are
+           done for today — text AI is unaffected, so do NOT mark
+           the session aiDead; fall back to text with the reason. */
+        if (code === "LIVE_POOL_CAP" || code === "LIVE_DAILY_CAP") pushSys(res.data.error || POOL_MSG);
+        liveFallback((code === "LIVE_POOL_CAP" || code === "LIVE_DAILY_CAP") ? null : "The live interviewer could not start just now — continuing this round in text. Your questions and scoring are unchanged.");
         return;
       }
       sess.aiCalls++;

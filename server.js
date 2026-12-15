@@ -648,6 +648,38 @@ async function dailyReleasePoolN(used) {
   if (!used) return;
   for (var i = 0; i < used.length; i++) await releaseKeyN(used[i].key, used[i].n);
 }
+// Generic sharded budget (Live Voice minutes, 15 Dec 2026): same
+// mechanics as the text pool, under its own key prefix, so a
+// separate budget never touches the shared AI-answer pool.
+async function reserveShardedN(prefix, budget, n) {
+  if (budget <= 0 || n > budget) return null;
+  var shards = Math.max(1, Math.min(POOL_SHARDS, budget));
+  var perShard = Math.ceil(budget / shards);
+  var start = Math.floor(Math.random() * shards);
+  var remaining = n, used = [];
+  for (var k = 0; k < shards && remaining > 0; k++) {
+    var key = prefix + ((start + k) % shards) + "|" + dayStr();
+    var space = perShard - (await capGetCount(key));
+    var take = Math.min(remaining, space);
+    if (take > 0 && await reserveKeyN(key, perShard, take)) {
+      used.push({ key: key, n: take }); remaining -= take;
+    }
+  }
+  if (remaining > 0) {
+    for (var j = 0; j < used.length; j++) await releaseKeyN(used[j].key, used[j].n);
+    return null;
+  }
+  return used;
+}
+async function releaseShardedN(used) {
+  if (!used) return;
+  for (var i = 0; i < used.length; i++) await releaseKeyN(used[i].key, used[i].n);
+}
+async function shardedUsedCount(prefix) {
+  var total = 0;
+  for (var i = 0; i < POOL_SHARDS; i++) total += await capGetCount(prefix + i + "|" + dayStr());
+  return total;
+}
 async function dailyReserveN(uid, ip, isAdmin, n) {
   var cap = isAdmin ? ADMIN_DAILY_CAP : (uid ? DAILY_CAP_USER : DAILY_CAP_ANON);
   return reserveKeyN(dailyKey(uid, ip), cap, n);
@@ -818,6 +850,7 @@ app.get("/api/admin/overview", async (req, res) => {
     server: { ai: GEMINI_KEYS.length > 0 || GROQ_API_KEY !== "", capStore: capStore, authVerify: !!fbAuth, uptimeSec: Math.floor(process.uptime()), geminiKeys: GEMINI_KEYS.length, models: MODELS, groq: GROQ_API_KEY !== "", groqModels: GROQ_MODELS },
     caps: { anon: DAILY_CAP_ANON, user: DAILY_CAP_USER, admin: ADMIN_DAILY_CAP, adminEmail: ADMIN_EMAIL },
     plan: { capacity: DAILY_CAPACITY_TOTAL, adminReserved: ADMIN_DAILY_CAP, userPool: USER_POOL_DAILY_CAP, userPoolUsed: poolUsed },
+    live: { poolMinutesPerDay: LIVE_POOL_MINUTES_PER_DAY, poolMinutesUsed: await shardedUsedCount("livepool"), userMinutesPerDay: LIVE_USER_MINUTES_PER_DAY, anonMinutesPerDay: LIVE_ANON_MINUTES_PER_DAY, adminMinutesPerDay: LIVE_ADMIN_MINUTES_PER_DAY },
     me: { uid: ident.uid, email: ident.email, used: myUsed, cap: ADMIN_DAILY_CAP },
     today: { total: t.total, userAnswers: t.userAnswers, anonAnswers: t.anonAnswers, users: Object.keys(t.users).length, identities: todayIds.slice(0, 25) },
     days: days
@@ -1627,18 +1660,35 @@ app.post("/api/explain", async (req, res) => {
    short-lived ephemeral token with the model, system instruction
    and tools LOCKED into it, so a leaked token can only ever run
    this one interview round. Pool accounting happens here, at mint
-   time — the one moment we control — following the interview cap
-   rule (16 Nov 2026): no per-user cap, non-admin draws from the
-   shared learner pool, admin from the reserve. A voice minute
-   costs far more than a text answer, so a session reserves
-   LIVE_UNITS_PER_MINUTE pool units per planned minute, up front:
-   a started round therefore always finishes (no mid-interview
-   cutoff), and a pool refusal happens before the mic opens. */
+   time — the one moment we control — from the SEPARATE Live
+   Voice minute budget (15 Dec 2026): a shared learner pool of
+   voice minutes, a generous per-learner daily minute cap, a
+   smaller anonymous cap, and a separate admin reserve. Voice
+   never touches the shared AI-answer pool, and text answers
+   never touch the voice budget. Minutes reserve up front, so a
+   started round always finishes (no mid-interview cutoff) and a
+   refusal happens before the mic opens. */
 /* Normalise the model env value: a "models/…" prefix or stray
    whitespace here would otherwise mint tokens for a model string
    that does not exist (and the client prefixes "models/" itself). */
 const LIVE_MODEL = String(process.env.LIVE_MODEL || "gemini-4-live").trim().replace(/^models\//, "") || "gemini-4-live";
-const LIVE_UNITS_PER_MINUTE = Math.min(1000, Math.max(1, Math.round(Number(process.env.LIVE_UNITS_PER_MINUTE) || 25)));
+/* Separate Live Voice budget (15 Dec 2026, owner's order): voice
+   minutes no longer draw from the shared AI-answer pool at all.
+   Learners share LIVE_POOL_MINUTES_PER_DAY voice minutes; each
+   signed-in learner also has a generous personal daily minute
+   cap, anonymous visitors a smaller one (per IP), and the admin
+   a separate reserve that never touches the learner pool. All
+   env-tunable on Render without a code change. Defaults: pool
+   5,000 min/day (~500 ten-minute rounds), learner 150 min/day,
+   anonymous 30 min/day, admin 1,500 min/day. */
+function liveMinutesEnv(name, dflt) {
+  var v = Math.round(Number(process.env[name]));
+  return (isFinite(v) && v > 0) ? Math.min(1000000, v) : dflt;
+}
+const LIVE_POOL_MINUTES_PER_DAY = liveMinutesEnv("LIVE_POOL_MINUTES_PER_DAY", 5000);
+const LIVE_USER_MINUTES_PER_DAY = liveMinutesEnv("LIVE_USER_MINUTES_PER_DAY", 150);
+const LIVE_ANON_MINUTES_PER_DAY = liveMinutesEnv("LIVE_ANON_MINUTES_PER_DAY", 30);
+const LIVE_ADMIN_MINUTES_PER_DAY = liveMinutesEnv("LIVE_ADMIN_MINUTES_PER_DAY", 1500);
 const LIVE_VOICES = { Kore: 1, Charon: 1, Aoede: 1, Fenrir: 1, Puck: 1, Zephyr: 1, Leda: 1, Orus: 1, Sulafat: 1 };
 // Mint rate limit: a token is a paid session, so cap mints per
 // identity/IP (a full drive needs one per spoken round — 8 per
@@ -1736,22 +1786,36 @@ app.post("/api/interview-live-token", async (req, res) => {
   if (!liveMintAllowed(uid ? "u:" + uid : "a:" + clientIp(req))) {
     return res.status(429).json({ error: "Too many live sessions started in a short time — wait a few minutes and try again.", code: "RATE_LIMIT" });
   }
-  var units = Math.ceil(minutes * LIVE_UNITS_PER_MINUTE);
-  var poolUsed = null, adminReserved = false;
-  if (isAdminUser) {
-    adminReserved = await dailyReserveN(uid, clientIp(req), true, units);
-    if (!adminReserved) {
-      return res.status(429).json({ error: "You've used your " + ADMIN_DAILY_CAP.toLocaleString("en-IN") + " AI answers for today — they reset tomorrow.", code: "DAILY_CAP" });
-    }
-  } else {
-    poolUsed = await dailyReservePoolN(units);
+  /* Reserve this round's minutes from the separate Live Voice
+     budget: personal cap first (so one learner cannot drain the
+     pool), then the shared learner pool. Admin draws only from
+     the admin reserve. Every refusal happens before the mic
+     opens; a started round always finishes. */
+  var liveKey = isAdminUser ? "liveadmin|" + uid + "|" + dayStr()
+    : uid ? "liveu|" + uid + "|" + dayStr()
+    : "livea|" + clientIp(req) + "|" + dayStr();
+  var liveCap = isAdminUser ? LIVE_ADMIN_MINUTES_PER_DAY
+    : uid ? LIVE_USER_MINUTES_PER_DAY : LIVE_ANON_MINUTES_PER_DAY;
+  var identityReserved = await reserveKeyN(liveKey, liveCap, minutes);
+  if (!identityReserved) {
+    return res.status(429).json({
+      error: uid
+        ? "You've used your " + liveCap.toLocaleString("en-IN") + " live interview minutes for today — they reset tomorrow. Text and voice rounds still work."
+        : "You've used your " + liveCap.toLocaleString("en-IN") + " live interview minutes for today — sign in for more, or continue in text mode.",
+      code: "LIVE_DAILY_CAP"
+    });
+  }
+  var poolUsed = null;
+  if (!isAdminUser) {
+    poolUsed = await reserveShardedN("livepool", LIVE_POOL_MINUTES_PER_DAY, minutes);
     if (!poolUsed) {
-      return res.status(429).json({ error: "Skillzify's shared pool of " + USER_POOL_DAILY_CAP.toLocaleString("en-IN") + " AI answers for today is used up — it resets tomorrow.", code: "POOL_CAP" });
+      await releaseKeyN(liveKey, minutes);
+      return res.status(429).json({ error: "Today's live interview minutes for all learners are used up — they reset tomorrow. Text and voice rounds still work.", code: "LIVE_POOL_CAP" });
     }
   }
   async function releaseUnits() {
-    if (adminReserved) { adminReserved = false; await dailyReleaseN(uid, clientIp(req), units); }
-    if (poolUsed) { var pu = poolUsed; poolUsed = null; await dailyReleasePoolN(pu); }
+    if (identityReserved) { identityReserved = false; await releaseKeyN(liveKey, minutes); }
+    if (poolUsed) { var pu = poolUsed; poolUsed = null; await releaseShardedN(pu); }
   }
   var now = Date.now();
   var mintBody = {
@@ -1829,8 +1893,8 @@ app.post("/api/interview-live-token", async (req, res) => {
             console.log("[live] client disconnected before token delivery — units released");
             return;
           }
-          console.log("[live] token minted key#" + (ki + 1) + " units=" + units + " minutes=" + minutes + " admin=" + isAdminUser);
-          return res.json({ ok: true, token: tokenName, model: LIVE_MODEL, poolUnits: units, minutes: minutes });
+          console.log("[live] token minted key#" + (ki + 1) + " minutes=" + minutes + " admin=" + isAdminUser);
+          return res.json({ ok: true, token: tokenName, model: LIVE_MODEL, minutes: minutes });
         }
         lastErr = new Error("mint response had no token name");
         continue;
