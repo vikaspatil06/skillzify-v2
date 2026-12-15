@@ -152,7 +152,26 @@
     });
     var xpLogSum = 0;
     Object.keys(xpLog).forEach(function (k) { xpLogSum += xpLog[k]; });
-    var xpBase = Math.max(num(localDoc.xpBase), num(cloudDoc.xpBase));
+    /* Effective base per record (15 Dec 2026 review): a record whose
+       xpBase was never written (older client) still implies a base
+       of xp - sum(its log). Taking only the stored xpBase made the
+       result depend on sync order — merging two such records first
+       collapsed the base and lost 10 XP. Deriving each record's
+       implied base makes every order converge. */
+    function impliedBase(doc) {
+      var sum = 0, hasLog = false;
+      var m = doc.xpLog;
+      if (m && typeof m === "object" && !Array.isArray(m)) {
+        Object.keys(m).forEach(function (k) { var v = num(m[k]); if (v > 0) { sum += v; hasLog = true; } });
+      }
+      /* Only a record WITH ledger entries implies a base this way.
+         A scalar-only record (Android) already includes the ledger
+         XP in its total, so implying base = xp would double-count
+         the log on merge — its excess folds in via the xp max. */
+      if (!hasLog) return num(doc.xpBase);
+      return Math.max(num(doc.xpBase), num(doc.xp) - sum, 0);
+    }
+    var xpBase = Math.max(impliedBase(localDoc), impliedBase(cloudDoc));
     var xp = Math.max(num(localDoc.xp), num(cloudDoc.xp), xpBase + xpLogSum);
     xpBase = xp - xpLogSum;
     // runCount: MAX, same as xp. Each origin counts only its own runs,

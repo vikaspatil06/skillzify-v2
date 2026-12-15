@@ -230,16 +230,21 @@
     var nid = nextUnsolvedId();
     return nid ? '<p style="margin-top:12px"><a class="btn btn-sm" href="#ex=' + nid + '">Next exercise →</a></p>' : "";
   }
-  function addXP(n, label) {
+  function addXP(n, label, fixedId) {
     try {
-      var xp = parseInt(localStorage.getItem("skillzify_xp") || "0", 10) || 0;
-      xp += n; localStorage.setItem("skillzify_xp", String(xp));
       // XP award ledger (see learn-core.js): record the award so sync
       // can union awards across devices instead of losing gains to MAX.
+      // One-time solves pass a deterministic id ("exercise:<id>") so
+      // solving the same exercise offline on two devices counts once.
       var log = JSON.parse(localStorage.getItem("skillzify_xp_log") || "{}") || {};
       if (typeof log !== "object" || Array.isArray(log)) log = {};
-      log[Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9)] = n;
-      localStorage.setItem("skillzify_xp_log", JSON.stringify(log));
+      var id = fixedId || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9));
+      if (!(id in log)) {
+        log[id] = n;
+        localStorage.setItem("skillzify_xp_log", JSON.stringify(log));
+        var xp = parseInt(localStorage.getItem("skillzify_xp") || "0", 10) || 0;
+        xp += n; localStorage.setItem("skillzify_xp", String(xp));
+      }
     } catch (e) {}
     if (A && A.log) A.log("xp", "+" + n + " XP — " + label);
     if (A && A.checkAchievements) { try { A.checkAchievements(); } catch (e) {} }
@@ -1031,7 +1036,7 @@
           if (!a.solved) {
             var gain = xpForSolve(ex, a);
             setAtt(ex.id, { solved: true, xpEarned: gain });
-            addXP(gain, "Solved: " + ex.title);
+            addXP(gain, "Solved: " + ex.title, "exercise:" + ex.id);
             S.toast("+" + gain + " XP! 🎉" + (a.hintsUsed === 0 && !a.revealed ? " (no-hint bonus)" : ""), "success");
           }
           msg.innerHTML = '<p class="pass">✓ Correct! ' + esc(ex.walkthrough || "") + '</p>' + nextButtonHtml();
@@ -1112,7 +1117,7 @@
           var patch = { solved: true, attempts: a.attempts + 1, xpEarned: gain };
           if (!a.bestMs || (timerOn && ms < a.bestMs)) patch.bestMs = timerOn ? ms : a.bestMs;
           setAtt(ex.id, patch);
-          addXP(gain, "Solved: " + ex.title);
+          addXP(gain, "Solved: " + ex.title, "exercise:" + ex.id);
           S.toast("+" + gain + " XP! 🎉" + (a.hintsUsed === 0 && !a.revealed ? " (no-hint bonus)" : ""), "success");
           if (A && A.log) A.log("practice", "Solved exercise: " + ex.title);
         } else {

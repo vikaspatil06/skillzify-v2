@@ -149,7 +149,7 @@
       var awarded = false;
       try {
         if (window.SkillzifyLearnCore && typeof window.SkillzifyLearnCore.addXP === "function") {
-          window.SkillzifyLearnCore.addXP(5); awarded = true;
+          window.SkillzifyLearnCore.addXP(5, "review:" + id + ":" + localDay(new Date(t))); awarded = true;
         }
       } catch (e) {}
       if (!awarded) {

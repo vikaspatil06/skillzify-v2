@@ -480,7 +480,10 @@
     var firstTries = quizState.filter(function (q) { return q.correct && q.firstTry; }).length;
     var gain = 20 + firstTries * 5 + 10;
     var before = levelFor(getXP()).name;
-    var xp = addXP(gain);
+    /* Deterministic award id (15 Dec 2026 review): completing the
+       same lesson offline on two devices must count once — a random
+       id per device double-paid. Merge keeps the larger gain. */
+    var xp = addXP(gain, "lesson:" + lesson.id);
     var after = levelFor(xp).name;
     var p = getProgress(); p[lesson.id] = true; saveProgress(p);
     // Passport (§4a): record the first completion time. completeLesson
