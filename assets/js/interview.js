@@ -774,6 +774,7 @@
         signal: ctrl ? ctrl.signal : undefined,
         body: JSON.stringify({
           token: tok || "",
+          excludeModels: round.liveExclude || [],
           round: {
             label: round.label,
             personaName: round.persona ? round.persona.name : "",
@@ -802,6 +803,7 @@
         return;
       }
       sess.aiCalls++;
+      myLive.model = res.data.model;
       myLive.handle = window.SkillzifyLive.start({
         token: res.data.token,
         model: res.data.model,
@@ -837,6 +839,21 @@
         onError: function (err) {
           if (!S.session || LIVE !== myLive) return;
           if (myLive.ending) { liveScheduleFinish(500); return; }
+          /* Model fallback (16 Dec 2026): if the session died
+             before ever going live and it was not a mic problem,
+             re-mint excluding this model — the server walks the
+             Live model chain. Max 3 models per round; minutes
+             reserved for the failed attempt are released by the
+             server only on mint failure, so cap retries hard. */
+          var micErr = err && (err.message === "mic-denied" || err.message === "mic-ended" || err.message === "mic-unavailable");
+          if (!sess.liveUsed && !micErr && (round.liveAttempts || 0) < 3) {
+            round.liveAttempts = (round.liveAttempts || 0) + 1;
+            round.liveExclude = (round.liveExclude || []).concat(myLive.model ? [myLive.model] : []);
+            liveStop();
+            LIVE = null;
+            startLiveRound(round);
+            return;
+          }
           liveFallback(liveMicErrorMessage(err));
         }
       });

@@ -1753,7 +1753,28 @@ app.post("/api/explain", async (req, res) => {
 /* Normalise the model env value: a "models/…" prefix or stray
    whitespace here would otherwise mint tokens for a model string
    that does not exist (and the client prefixes "models/" itself). */
-const LIVE_MODEL = String(process.env.LIVE_MODEL || "gemini-4-live").trim().replace(/^models\//, "") || "gemini-4-live";
+/* Live model fallback chain (16 Dec 2026, owner's order): every
+   conversational Live model on the account, newest first. Mint
+   tries each model in turn (across keys), so one model's quota
+   or outage never blocks a round. Transcribe/Translate models
+   are deliberately excluded — they cannot interview. Override
+   with LIVE_MODELS="a,b,c" or pin one model with LIVE_MODEL. */
+const LIVE_MODELS = (function () {
+  var raw = String(process.env.LIVE_MODELS || process.env.LIVE_MODEL || "").trim();
+  var list = raw ? raw.split(",") : [
+    "gemini-4-live",
+    "gemini-3.8-live",
+    "gemini-3.8-live-extended-thinking",
+    "gemini-2.5-flash-native-audio-preview-12-2025"
+  ];
+  var seen = {}, out = [];
+  list.forEach(function (m) {
+    m = String(m || "").trim().replace(/^models\//, "");
+    if (m && !seen[m]) { seen[m] = 1; out.push(m); }
+  });
+  return out.length ? out : ["gemini-4-live"];
+})();
+const LIVE_MODEL = LIVE_MODELS[0];
 /* Separate Live Voice budget (15 Dec 2026, owner's order): voice
    minutes no longer draw from the shared AI-answer pool at all.
    Learners share LIVE_POOL_MINUTES_PER_DAY voice minutes; each
@@ -1862,6 +1883,15 @@ app.post("/api/interview-live-token", async (req, res) => {
     questions: questions
   };
   var voice = LIVE_VOICES[String(r.voice || "")] ? String(r.voice) : "Kore";
+  /* Client retry after a session failed before setup: skip models
+     already tried this round. Only chain members can be excluded,
+     and never all of them. */
+  var excludeModels = Array.isArray(body.excludeModels)
+    ? body.excludeModels.map(function (m) { return String(m || "").trim().replace(/^models\//, ""); })
+        .filter(function (m) { return LIVE_MODELS.indexOf(m) !== -1; })
+    : [];
+  var modelChain = LIVE_MODELS.filter(function (m) { return excludeModels.indexOf(m) === -1; });
+  if (!modelChain.length) modelChain = LIVE_MODELS.slice();
   const ident = await resolveIdentity(req, body, null);
   const uid = ident.uid, email = ident.email;
   const isAdminUser = !!uid && email === ADMIN_EMAIL;
@@ -1908,7 +1938,7 @@ app.post("/api/interview-live-token", async (req, res) => {
        reading it must not burn the token (and its pool units). */
     newSessionExpireTime: new Date(now + 5 * 60000).toISOString(),
     bidiGenerateContentSetup: {
-      model: "models/" + LIVE_MODEL,
+      model: "models/" + modelChain[0],
       generationConfig: {
         responseModalities: ["AUDIO"],
         speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } }
@@ -1944,7 +1974,9 @@ app.post("/api/interview-live-token", async (req, res) => {
   };
   var lastErr = null;
   var clientGone = function () { return req.aborted === true || !!(req.socket && req.socket.destroyed); };
-  for (var ki = 0; ki < GEMINI_KEYS.length; ki++) {
+  for (var mi = 0; mi < modelChain.length; mi++) {
+   mintBody.bidiGenerateContentSetup.model = "models/" + modelChain[mi];
+   for (var ki = 0; ki < GEMINI_KEYS.length; ki++) {
     /* Client already left (end/switch-to-text aborts the fetch):
        do not mint at all — release and stop. */
     if (clientGone()) {
@@ -1975,21 +2007,22 @@ app.post("/api/interview-live-token", async (req, res) => {
             console.log("[live] client disconnected before token delivery — units released");
             return;
           }
-          console.log("[live] token minted key#" + (ki + 1) + " minutes=" + minutes + " admin=" + isAdminUser);
-          return res.json({ ok: true, token: tokenName, model: LIVE_MODEL, minutes: minutes });
+          console.log("[live] token minted model=" + modelChain[mi] + " key#" + (ki + 1) + " minutes=" + minutes + " admin=" + isAdminUser);
+          return res.json({ ok: true, token: tokenName, model: modelChain[mi], minutes: minutes });
         }
         lastErr = new Error("mint response had no token name");
         continue;
       }
       var errText = await resp.text().catch(function () { return ""; });
-      console.log("[live] mint failed key#" + (ki + 1) + " status=" + resp.status + " " + errText.slice(0, 200));
+      console.log("[live] mint failed model=" + modelChain[mi] + " key#" + (ki + 1) + " status=" + resp.status + " " + errText.slice(0, 200));
       lastErr = new Error("mint status " + resp.status);
-      if (resp.status === 400) break; // malformed request — another key won't fix it
+      if (resp.status === 400 || resp.status === 404) break; // this model rejects the setup — next model, not next key
     } catch (e) {
       if (timer) clearTimeout(timer);
       console.log("[live] mint attempt key#" + (ki + 1) + " failed: " + (e && e.message ? e.message : e));
       lastErr = e;
     }
+   }
   }
   await releaseUnits();
   if (clientGone()) return; /* nobody left to answer */
