@@ -34,7 +34,17 @@ jobs:
         with:
           gradle-version: 8.10.2
 
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SKILLZIFY_KEYSTORE_BASE64 }}
+        run: echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/skillzify-release.p12"
+
       - name: Build ARM64 release APK
+        env:
+          SKILLZIFY_KEYSTORE_PATH: ${{ runner.temp }}/skillzify-release.p12
+          SKILLZIFY_KEYSTORE_PASSWORD: ${{ secrets.SKILLZIFY_KEYSTORE_PASSWORD }}
+          SKILLZIFY_KEY_ALIAS: ${{ secrets.SKILLZIFY_KEY_ALIAS }}
+          SKILLZIFY_KEY_PASSWORD: ${{ secrets.SKILLZIFY_KEY_PASSWORD }}
         run: gradle assembleArm64Release --no-daemon --console=plain
 
       - name: Upload APK as artifact
