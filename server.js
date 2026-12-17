@@ -222,6 +222,44 @@ app.set("trust proxy", 2);
 // same app, so search engines see two duplicate sites. Page traffic
 // on the default host 301s to skillzify.me; /api/ stays reachable
 // because the Android app calls the API on the default host.
+/* ---- Security Level 1 (17 Dec 2026): headers on every response.
+   CSP starts report-only: violations POST to /api/csp-report and are
+   logged (directive + blocked host only) so the policy can be tuned
+   against real AdSense/Firebase traffic before enforcement. ---- */
+var CSP_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://pagead2.googlesyndication.com https://www.gstatic.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://www.googletagmanager.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' data: blob: https:",
+  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://generativelanguage.googleapis.com https://pagead2.googlesyndication.com",
+  "frame-src https://*.firebaseapp.com https://accounts.google.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com",
+  "worker-src 'self' blob:",
+  "media-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  "report-uri /api/csp-report"
+].join("; ");
+app.use(function (req, res, next) {
+  res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "microphone=(self), camera=(), geolocation=(), payment=()");
+  res.setHeader("Content-Security-Policy-Report-Only", CSP_POLICY);
+  next();
+});
+app.get("/.well-known/security.txt", function (req, res) {
+  res.type("text/plain").send([
+    "Contact: mailto:patil.vikas6306@gmail.com",
+    "Expires: 2027-12-31T00:00:00.000Z",
+    "Preferred-Languages: en, hi, mr",
+    "Canonical: https://skillzify.me/.well-known/security.txt",
+    ""
+  ].join("\n"));
+});
 app.use(function (req, res, next) {
   var host = String((req.headers && req.headers.host) || "").toLowerCase();
   if (host === "skillzify-v2.onrender.com" && req.path.indexOf("/api/") !== 0) {
@@ -246,6 +284,14 @@ function clientIp(req) {
   return req.ip;
 }
 app.use(express.json({ limit: "200kb" }));
+app.post("/api/csp-report", express.json({ type: ["application/csp-report", "application/reports+json"], limit: "32kb" }), function (req, res) {
+  try {
+    var r = (req.body && (req.body["csp-report"] || req.body)) || {};
+    var blocked = String(r["blocked-uri"] || "").slice(0, 120);
+    console.log("[csp] " + String(r["violated-directive"] || r["effective-directive"] || "?").slice(0, 60) + " blocked=" + blocked);
+  } catch (e) { /* never error on a report */ }
+  res.sendStatus(204);
+});
 
 /* ---- CORS: the API is called cross-origin from GitHub Pages ----
    (P0-1, 10 Nov 2026 audit: without this every AI call from Pages is
@@ -256,7 +302,6 @@ app.use(express.json({ limit: "200kb" }));
 var CORS_ORIGINS = [
   "https://skillzify.me",
   "https://www.skillzify.me",
-  "https://vikaspatil06.github.io",
   "https://skillzify-v2.onrender.com",
   "https://skillzify-v2-staging.onrender.com"
 ];
