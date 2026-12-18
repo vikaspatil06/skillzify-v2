@@ -64,5 +64,8 @@ for (const asset of Object.keys(pins)) {
 }
 ok("pages: " + pages.length + " HTML files, " + Object.keys(pins).length + " pinned/local assets consistent");
 
+try { require("child_process").execFileSync(process.execPath, ["ci/xss-check.cjs"], { stdio: "inherit" }); }
+catch (e) { fail("xss-check"); }
+
 console.log(failures ? "\nCI CHECKS FAILED: " + failures : "\nCI CHECKS PASSED");
 process.exit(failures ? 1 : 0);

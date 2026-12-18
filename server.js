@@ -284,7 +284,21 @@ function clientIp(req) {
   return req.ip;
 }
 app.use(express.json({ limit: "200kb" }));
-app.post("/api/csp-report", express.json({ type: ["application/csp-report", "application/reports+json"], limit: "32kb" }), function (req, res) {
+/* ---- Security Level 2 (18 Dec 2026): per-IP rate limits on the
+   non-AI write endpoints + strict input validation. ---- */
+var rlBuckets = new Map();
+function rateLimit(maxPerMin) {
+  return function (req, res, next) {
+    var key = req.path + "|" + clientIp(req);
+    var now = Date.now();
+    var b = rlBuckets.get(key);
+    if (!b || now - b.start >= 60000) { b = { start: now, n: 0 }; rlBuckets.set(key, b); }
+    if (++b.n > maxPerMin) return res.status(429).json({ ok: false, error: "Too many requests — slow down.", code: "RATE_LIMIT" });
+    if (rlBuckets.size > 5000) rlBuckets.clear();
+    next();
+  };
+}
+app.post("/api/csp-report", rateLimit(60), express.json({ type: ["application/csp-report", "application/reports+json"], limit: "32kb" }), function (req, res) {
   try {
     var r = (req.body && (req.body["csp-report"] || req.body)) || {};
     var blocked = String(r["blocked-uri"] || "").slice(0, 120);
@@ -1142,7 +1156,7 @@ app.post("/api/admin/access-list", async (req, res) => {
 });
 // POST /api/site-access — the gate's yes/no for ONE signed-in
 // visitor, from their verified token. Never returns the list.
-app.post("/api/site-access", async (req, res) => {
+app.post("/api/site-access", rateLimit(30), async (req, res) => {
   var ident = await resolveIdentity(req, req.body || null, {});
   if (!ident.uid || !ident.email) return res.json({ ok: true, allowed: false });
   if (ident.email === ADMIN_EMAIL) return res.json({ ok: true, allowed: true, admin: true });
@@ -1367,7 +1381,7 @@ function errHash(page, msg, src) { return errCrypto.createHash("sha1").update(pa
 function errScrub(s, max) {
   return String(s == null ? "" : s).replace(/\s+/g, " ").replace(/[A-Za-z0-9_-]{40,}/g, "…").trim().slice(0, max);
 }
-app.post("/api/error-report", async (req, res) => {
+app.post("/api/error-report", rateLimit(20), async (req, res) => {
   var b = req.body || {};
   var page = errScrub(b.page, 120).split("?")[0];
   var msg = errScrub(b.msg, 300);
@@ -1440,7 +1454,15 @@ app.post("/api/explain", async (req, res) => {
   const errText = String((req.body && req.body.error) || "").slice(0, 2000);
   const context = String((req.body && req.body.context) || "").slice(0, 2000);
   const mode = String((req.body && req.body.mode) || "");
-  const stage = String((req.body && req.body.stage) || "");
+  const stage = String((req.body && req.body.stage) || "").slice(0, 64);
+  if (mode && !Object.prototype.hasOwnProperty.call(MODES, mode)) {
+    return res.status(400).json({ error: "Unknown mode.", code: "BAD_MODE" });
+  }
+  if ((req.body && req.body.code != null && typeof req.body.code !== "string") ||
+      (req.body && req.body.error != null && typeof req.body.error !== "string") ||
+      (req.body && req.body.context != null && typeof req.body.context !== "string")) {
+    return res.status(400).json({ error: "Fields must be text.", code: "BAD_TYPE" });
+  }
   const ident = await resolveIdentity(req, req.body || {}, null);
   const uid = ident.uid;
   const email = ident.email;
