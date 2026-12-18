@@ -1930,7 +1930,32 @@
     text = String(text || "");
     if (sess.phase === "approach") { item.approach = text; pushMe(text || "(no explanation given)"); askComplexity(); return; }
     if (sess.phase === "complexity") { item.complexityAnswer = text; pushMe(text || "(not stated)"); finishCodingItem(item); return; }
-    if (sess.phase === "followup") { stampVoice(item); item.fuAnswer = text; pushMe(text || "(no follow-up answer)"); advanceItem(); return; }
+    if (sess.phase === "followup") {
+      stampVoice(item);
+      item.fuAnswer = (item.fuAnswer ? item.fuAnswer + "\n" : "") + text;
+      pushMe(text || "(no follow-up answer)");
+      /* Depth-2 follow-up (18 Dec 2026): one more probe when the
+         combined answer is still weak/partial and the bank has
+         another authored follow-up we have not asked. */
+      if (!item.fuDepth) {
+        item.fuDepth = 1;
+        var info2 = bandOf(item, (item.answer || "") + " " + item.fuAnswer);
+        if (info2.band === "weak" || info2.band === "partial") {
+          var missing2 = [];
+          info2.covered.forEach(function (c, i) { if (!c) missing2.push(i); });
+          var q2 = authoredFollowup(item, "probe", missing2.length ? missing2[0] : -1);
+          if (!q2 && missing2.length) q2 = "One more angle on this: " + item.points[missing2[0]] + " — how would you explain that to a teammate?";
+          if (q2 && q2 !== item.fuQ) {
+            item.fuQ = (item.fuQ ? item.fuQ + " / " : "") + q2;
+            pushBot(q2, "Follow-up");
+            sess.shownAt = Date.now();
+            renderComposer();
+            return;
+          }
+        }
+      }
+      advanceItem(); return;
+    }
     stampVoice(item);
     item.answerMs = sess.shownAt ? Date.now() - sess.shownAt : 0;
     item.answer = text;
@@ -2012,13 +2037,14 @@
   }
   /* Adaptive difficulty polish (Phase 2): after a strong answer,
      swap the NEXT bank question for a harder one on the same topic;
-     after a weak one, swap in an easier one. One swap per round, so
-     the plan's shape stays stable and the change stays honest. */
+     after a weak one, swap in an easier one. Up to three swaps
+     per round (18 Dec 2026), each recorded for the report curve. */
   function maybeAdaptNext(prevItem) {
     var sess = S.session, round = currentRound();
     if (!sess || !round || !prevItem || !prevItem.band) return;
     if (round.kind !== "technical" && round.kind !== "project") return;
-    if (sess.adaptedRound === sess.ri) return;
+    sess.adaptCount = sess.adaptCount || {};
+    if ((sess.adaptCount[sess.ri] || 0) >= 3) return;
     var next = round.items[sess.ii];
     if (!next || next.kind !== "open" || next.src !== "bank" || !next.tier) return;
     var dir = prevItem.band === "strong" ? 1 : (prevItem.band === "weak" || prevItem.band === "irrelevant") ? -1 : 0;
@@ -2030,7 +2056,9 @@
     var cand = BANK.technical.filter(function (q) { return q.topic === next.topic && q.tier === wantTier && !used[q.id]; });
     if (!cand.length) return;
     round.items[sess.ii] = openItem(cand[Math.floor(Math.random() * cand.length)], "bank");
-    sess.adaptedRound = sess.ri;
+    sess.adaptCount[sess.ri] = (sess.adaptCount[sess.ri] || 0) + 1;
+    sess.curve = sess.curve || [];
+    sess.curve.push({ topic: next.topic, from: next.tier, to: wantTier, dir: dir });
     pushSys(dir > 0 ? "↗ That answer was strong — the next question steps up a level." : "↘ Adjusting — the next question takes a step back to rebuild.");
   }
   function advanceItem() {
@@ -2458,7 +2486,7 @@
       id: sess.id, at: sess.startedAt, role: sess.config.role, type: sess.config.type,
       difficulty: sess.config.difficulty, duration: sess.config.duration, style: sess.config.style,
       experience: sess.config.experience, overall: overall, rounds: roundScores, perSkill: perSkillOut,
-      items: itemsOut, weaknesses: weaknesses, roadmap: roadmap, aiCalls: sess.aiCalls,
+      items: itemsOut, weaknesses: weaknesses, roadmap: roadmap, aiCalls: sess.aiCalls, curve: sess.curve || [],
       scoring: anyAi && anyOffline ? "mixed" : anyAi ? "ai" : "offline",
       resumeUsed: sess.resumeUsed,
       company: sess.config.company || "", companyName: sess.companyName || "",
@@ -2548,6 +2576,14 @@
       var o = roundKinds[r.kind];
       return '<div class="iv-score-row" style="grid-template-columns:170px 1fr 90px"><span style="font-weight:600;font-size:.88rem">' + esc(r.label) + '</span><span style="font-size:.88rem">' + (o ? o.score : "—") + " → <strong>" + r.score + '</strong></span><span>' + deltaChip(o ? r.score - o.score : null) + "</span></div>";
     }).join("");
+    var curveHtml = "";
+    if (report.curve && report.curve.length) {
+      curveHtml = '<div class="card"><h3 style="margin-top:0">📐 Difficulty curve</h3><p style="font-size:.92rem;margin:0">' +
+        report.curve.map(function (c) {
+          return (c.dir > 0 ? "↗ stepped up" : "↘ stepped back") + " on <strong>" + esc(c.topic) + "</strong> (level " + c.from + " → " + c.to + ")";
+        }).join(" · ") +
+        '.</p><p class="hint" style="margin:6px 0 0">The interview adapted to your answers — strong answers raised the level, weak ones rebuilt from basics, like a real panel.</p></div>';
+    }
     var commHtml = "";
     if (older.comm && newer.comm) {
       commHtml = '<div class="card"><h3 style="margin-top:0">🗣️ Communication — measured, compared</h3>' +
@@ -2652,7 +2688,7 @@
           '<h4 style="margin:16px 0 0">Per-round scores</h4>' + roundsHtml +
           '<h4 style="margin:16px 0 0">Per-skill scores</h4>' + skillsHtml +
         "</div>" +
-        driveHtml + commHtml + readyHtml +
+        driveHtml + curveHtml + commHtml + readyHtml +
         '<div class="card"><h3 style="margin-top:0">🔍 Question-by-question breakdown</h3>' + itemsHtml + "</div>" +
         '<div class="card"><h3 style="margin-top:0">🗺️ Your improvement roadmap</h3>' +
           (report.weaknesses.length ? '<p class="hint" style="margin-top:0">Weak spots from this interview (' + report.weaknesses.map(function (w) { return esc(w.skill) + " " + w.score; }).join(" · ") + "), each mapped to the Skillzify lessons, practice and path that fix it:</p>" : "") +
