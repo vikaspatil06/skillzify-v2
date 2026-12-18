@@ -66,6 +66,8 @@ ok("pages: " + pages.length + " HTML files, " + Object.keys(pins).length + " pin
 
 try { require("child_process").execFileSync(process.execPath, ["ci/xss-check.cjs"], { stdio: "inherit" }); }
 catch (e) { fail("xss-check"); }
+try { require("child_process").execFileSync(process.execPath, ["ci/rules-check.cjs"], { stdio: "inherit" }); }
+catch (e) { fail("rules-check"); }
 
 console.log(failures ? "\nCI CHECKS FAILED: " + failures : "\nCI CHECKS PASSED");
 process.exit(failures ? 1 : 0);

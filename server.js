@@ -344,7 +344,7 @@ app.use(function (req, res, next) {
    req.ip must be the leftmost (client) entry of X-Forwarded-For.
    Health pings are not logged — they carry no cap identity. */
 app.use("/api/explain", function (req, res, next) {
-  console.log("[proxy] ip=" + clientIp(req) + " edge=" + req.ip + " cf=" + (req.headers["cf-connecting-ip"] || "(none)") + " xff=" + (req.headers["x-forwarded-for"] || "(none)"));
+  if (process.env.DEBUG_PROXY) console.log("[proxy] ip=" + clientIp(req) + " edge=" + req.ip + " cf=" + (req.headers["cf-connecting-ip"] || "(none)") + " xff=" + (req.headers["x-forwarded-for"] || "(none)"));
   next();
 });
 
@@ -450,7 +450,7 @@ function initCapStore() {
       console.log("[auth] ID-token verification: ON — uid/email come from verified Firebase tokens.");
     } catch (e2) {
       fbAuth = null;
-      console.log("[auth] ID-token verification unavailable (" + (e2 && e2.message ? e2.message : e2) + ") — identity stays client-supplied.");
+      console.log("[auth] ID-token verification unavailable (" + (e2 && e2.message ? e2.message : e2) + ") — identity stays anonymous (no fallback).");
     }
   } catch (e) {
     capDb = null;
@@ -1198,6 +1198,70 @@ app.post("/api/site-access", rateLimit(30), async (req, res) => {
   var hit = emails.filter(function (e) { return e.email === ident.email; })[0];
   res.json({ ok: true, allowed: !!hit && (!hit.expires || hit.expires > Date.now()) });
 });
+/* Security L4 (18 Dec 2026): learner data export + deletion,
+   admin config backup, retention pruning. */
+app.post("/api/account/export", rateLimit(5), async (req, res) => {
+  var ident = await resolveIdentity(req, req.body || null, {});
+  if (!ident.uid) return res.status(401).json({ ok: false, error: "Sign in first.", code: "AUTH" });
+  initCapStore();
+  if (!(capStore === "firestore" && capDb)) return res.status(503).json({ ok: false, error: "Data store unavailable.", code: "STORE" });
+  try {
+    var out = { exportedAt: new Date().toISOString(), uid: ident.uid, email: ident.email };
+    var u = await capDb.collection("users").doc(ident.uid).get();
+    out.user = u.exists ? u.data() : null;
+    var w = await capDb.collection("users").doc(ident.uid).collection("syncData").doc("workspace").get();
+    out.workspace = w.exists ? w.data() : null;
+    var iv = await capDb.collection("interviews").where("uid", "==", ident.uid).limit(100).get();
+    out.interviews = []; iv.forEach(function (d) { out.interviews.push(d.data()); });
+    res.setHeader("Content-Disposition", "attachment; filename=skillzify-my-data.json");
+    return res.json({ ok: true, data: out });
+  } catch (e) { return res.status(500).json({ ok: false, error: "Export failed.", code: "EXPORT" }); }
+});
+app.post("/api/account/delete", rateLimit(3), async (req, res) => {
+  var ident = await resolveIdentity(req, req.body || null, {});
+  if (!ident.uid) return res.status(401).json({ ok: false, error: "Sign in first.", code: "AUTH" });
+  if (!req.body || req.body.confirm !== "DELETE") return res.status(400).json({ ok: false, error: 'Send confirm:"DELETE".', code: "CONFIRM" });
+  initCapStore();
+  if (!(capStore === "firestore" && capDb)) return res.status(503).json({ ok: false, error: "Data store unavailable.", code: "STORE" });
+  try {
+    await capDb.collection("users").doc(ident.uid).collection("syncData").doc("workspace").delete().catch(function () {});
+    await capDb.collection("users").doc(ident.uid).delete().catch(function () {});
+    var iv = await capDb.collection("interviews").where("uid", "==", ident.uid).limit(200).get();
+    var batch = capDb.batch(); iv.forEach(function (d) { batch.delete(d.ref); }); await batch.commit();
+    if (fbAuth) await fbAuth.deleteUser(ident.uid).catch(function () {});
+    auditLog("account-delete", ident.email, ident.uid);
+    return res.json({ ok: true, deleted: true });
+  } catch (e) { return res.status(500).json({ ok: false, error: "Delete failed.", code: "DELETE" }); }
+});
+app.get("/api/admin/backup", async (req, res) => {
+  var ident = await requireSiteAdmin(req, res);
+  if (!ident) return;
+  initCapStore();
+  var out = { backedUpAt: new Date().toISOString(), site: await siteLoadState(), access: await accessLoad() };
+  if (capStore === "firestore" && capDb) {
+    try {
+      var snap = await capDb.collection(AUDIT_COLLECTION).orderBy("ts", "desc").limit(200).get();
+      out.audit = []; snap.forEach(function (d) { out.audit.push(d.data()); });
+    } catch (e) { out.audit = auditMem; }
+  } else out.audit = auditMem;
+  auditLog("backup", ident.email, "");
+  res.setHeader("Content-Disposition", "attachment; filename=skillzify-backup.json");
+  res.json({ ok: true, backup: out });
+});
+/* Retention: prune audit >180d and client errors >30d, weekly-ish
+   (checked on admin audit reads, best-effort). */
+async function retentionPrune() {
+  initCapStore();
+  if (!(capStore === "firestore" && capDb)) return;
+  try {
+    var old = await capDb.collection(AUDIT_COLLECTION).where("ts", "<", Date.now() - 180 * 86400000).limit(100).get();
+    var b1 = capDb.batch(); old.forEach(function (d) { b1.delete(d.ref); }); await b1.commit();
+    var errs = await capDb.collection(ERR_COLLECTION).where("lastTs", "<", Date.now() - 30 * 86400000).limit(100).get();
+    var b2 = capDb.batch(); errs.forEach(function (d) { b2.delete(d.ref); }); await b2.commit();
+  } catch (e) { /* best effort */ }
+}
+setInterval(retentionPrune, 24 * 3600000).unref();
+
 /* ---------------- mode definitions ---------------- */
 const tutorStyle =
   "You are a friendly Python tutor for a beginner student. " +
