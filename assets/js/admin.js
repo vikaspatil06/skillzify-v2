@@ -481,9 +481,11 @@
       box.innerHTML = '<span class="hint">Nobody yet — only you can use the site while it is off.</span>';
       return;
     }
-    box.innerHTML = acEmails.map(function (e) {
+    box.innerHTML = acEmails.map(function (en) {
+      var e = typeof en === "string" ? en : en.email;
+      var exp = en && en.expires ? " · until " + new Date(en.expires).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "";
       return '<span class="chip" style="display:inline-flex;align-items:center;gap:7px;padding:5px 6px 5px 11px">' +
-        esc(e) +
+        esc(e) + esc(exp) +
         '<button type="button" class="ac-remove" data-email="' + esc(e) + '" aria-label="Remove ' + esc(e) + '" ' +
         'style="border:none;background:var(--bg-soft);color:var(--danger);border-radius:999px;width:20px;height:20px;cursor:pointer;font-weight:800;line-height:1">×</button></span>';
     }).join("");
@@ -529,9 +531,9 @@
       var input = el("ac-email");
       var email = String(input.value || "").trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { acStatus("Enter a valid email first.", true); return; }
-      if (acEmails.indexOf(email) !== -1) { acStatus(email + " already has access."); return; }
+      if (acEmails.some(function (en) { return (typeof en === "string" ? en : en.email) === email; })) { acStatus(email + " already has access."); return; }
       input.value = "";
-      acSave(acEmails.concat([email]), email + " can now use the site while it is off.");
+      acSave(acEmails.concat([{ email: email, expires: Date.now() + 30 * 86400000 }]), email + " can now use the site while it is off (30 days).");
     });
     el("ac-email").addEventListener("keydown", function (ev) {
       if (ev.key === "Enter") { ev.preventDefault(); el("ac-add").click(); }
@@ -541,7 +543,7 @@
       if (t && t.classList && t.classList.contains("ac-remove")) {
         var email = t.getAttribute("data-email");
         if (!window.confirm("Remove special access for " + email + "? They will see the offline screen like everyone else.")) return;
-        acSave(acEmails.filter(function (e) { return e !== email; }), email + " removed.");
+        acSave(acEmails.filter(function (en) { return (typeof en === "string" ? en : en.email) !== email; }), email + " removed.");
       }
     });
   }

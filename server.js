@@ -488,9 +488,9 @@ async function resolveIdentity(req, bodyObj, queryObj) {
       return { uid: "", email: "" };
     }
   }
-  if (fbAuth) return { uid: "", email: "" }; // verification on, no token: anonymous
-  var src = bodyObj || queryObj || {};
-  return { uid: String(src.uid || "").slice(0, 128), email: String(src.email || "").trim().toLowerCase().slice(0, 128) };
+  // Security L3 (18 Dec 2026): legacy client-supplied uid/email
+  // fallback removed. No verified token = anonymous, always.
+  return { uid: "", email: "" };
 }
 
 // Read one day's count. On a Firestore error, fall back to the
@@ -1079,6 +1079,7 @@ app.post("/api/admin/site-config", async (req, res) => {
   state.updatedAt = at;
   state.updatedBy = ident.email;
   await siteSaveState(state);
+  auditLog("site-config", ident.email, JSON.stringify(state).slice(0, 200));
   res.json(Object.assign({ ok: true }, state));
 });
 /* ---------------- Special access list (15 Dec 2026) ----------------
@@ -1097,11 +1098,18 @@ var ACCESS_COLLECTION = "siteAccess";
 var ACCESS_DOC = "list";
 var accessMem = null;
 function accessSanitize(raw) {
-  var out = [];
+  // Entries: { email, expires } — expires = epoch ms or 0 (never).
+  // Legacy plain-string entries become never-expiring.
+  var out = [], seen = {};
   var list = raw && Array.isArray(raw.emails) ? raw.emails : [];
   list.forEach(function (e) {
-    var v = String(e || "").trim().toLowerCase();
-    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) && out.indexOf(v) === -1 && out.length < 100) out.push(v);
+    var email = "", expires = 0;
+    if (typeof e === "string") email = e;
+    else if (e && typeof e === "object") { email = e.email; expires = Number(e.expires) || 0; }
+    email = String(email || "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || seen[email] || out.length >= 100) return;
+    seen[email] = 1;
+    out.push({ email: email, expires: expires > 0 ? Math.floor(expires) : 0 });
   });
   return out;
 }
@@ -1131,6 +1139,31 @@ async function accessSave(emails, by) {
     }
   }
 }
+/* Security L3: admin audit log — who changed what, when.
+   Firestore adminAudit (server-only), memory fallback. */
+const AUDIT_COLLECTION = "adminAudit";
+var auditMem = [];
+async function auditLog(action, by, detail) {
+  var entry = { action: action, by: by || "", detail: String(detail || "").slice(0, 300), ts: Date.now() };
+  auditMem.unshift(entry); auditMem = auditMem.slice(0, 200);
+  initCapStore();
+  if (capStore === "firestore" && capDb) {
+    try { await capDb.collection(AUDIT_COLLECTION).add(entry); } catch (e) { /* memory copy stands */ }
+  }
+}
+app.get("/api/admin/audit", async (req, res) => {
+  var ident = await requireSiteAdmin(req, res);
+  if (!ident) return;
+  initCapStore();
+  if (capStore === "firestore" && capDb) {
+    try {
+      var snap = await capDb.collection(AUDIT_COLLECTION).orderBy("ts", "desc").limit(50).get();
+      var list = []; snap.forEach(function (d) { list.push(d.data()); });
+      return res.json({ ok: true, source: "firestore", entries: list });
+    } catch (e) { /* fall through */ }
+  }
+  res.json({ ok: true, source: "memory", entries: auditMem.slice(0, 50) });
+});
 // GET /api/admin/access-list — admin only: the full list for editing.
 app.get("/api/admin/access-list", async (req, res) => {
   var ident = await requireSiteAdmin(req, res);
@@ -1152,6 +1185,7 @@ app.post("/api/admin/access-list", async (req, res) => {
     return res.status(400).json({ ok: false, error: "One of those entries is not a valid email (or is a duplicate). Nothing was saved.", code: "BAD_EMAIL" });
   }
   await accessSave(cleaned, ident.email);
+  auditLog("access-list", ident.email, cleaned.map(function (e) { return e.email; }).join(","));
   res.json({ ok: true, emails: cleaned });
 });
 // POST /api/site-access — the gate's yes/no for ONE signed-in
@@ -1161,7 +1195,8 @@ app.post("/api/site-access", rateLimit(30), async (req, res) => {
   if (!ident.uid || !ident.email) return res.json({ ok: true, allowed: false });
   if (ident.email === ADMIN_EMAIL) return res.json({ ok: true, allowed: true, admin: true });
   var emails = await accessLoad();
-  res.json({ ok: true, allowed: emails.indexOf(ident.email) !== -1 });
+  var hit = emails.filter(function (e) { return e.email === ident.email; })[0];
+  res.json({ ok: true, allowed: !!hit && (!hit.expires || hit.expires > Date.now()) });
 });
 /* ---------------- mode definitions ---------------- */
 const tutorStyle =
@@ -1434,6 +1469,7 @@ app.get("/api/admin/errors", async (req, res) => {
 });
 app.post("/api/admin/errors/clear", async (req, res) => {
   if (!(await errAdminGuard(req, res))) return;
+  auditLog("errors-clear", ADMIN_EMAIL, "");
   errMem.clear();
   initCapStore();
   if (capStore === "firestore" && capDb) {
