@@ -90,6 +90,10 @@
     { name: "Palindrome", code: "text = input(\"Enter text: \")\nrev = \"\"\nfor ch in text:\n    rev = ch + rev\nif text == rev:\n    print(\"Palindrome\")\nelse:\n    print(\"Not a palindrome\")\n" },
     { name: "Max of three", code: "a = int(input(\"a: \"))\nb = int(input(\"b: \"))\nc = int(input(\"c: \"))\nif a >= b and a >= c:\n    print(\"Max is\", a)\nelif b >= a and b >= c:\n    print(\"Max is\", b)\nelse:\n    print(\"Max is\", c)\n" },
     { name: "Sum of digits", code: "num = int(input(\"Enter a number: \"))\ntotal = 0\nwhile num > 0:\n    total += num % 10\n    num = num // 10\nprint(\"Sum of digits:\", total)\n" },
+    { name: "Bubble sort", code: "nums = [5, 2, 9, 1, 7]\nfor i in range(len(nums)):\n    for j in range(len(nums) - 1):\n        if nums[j] > nums[j + 1]:\n            nums[j], nums[j + 1] = nums[j + 1], nums[j]\nprint(nums)\n" },
+    { name: "Binary search", code: "nums = [1, 3, 5, 7, 9, 11]\ntarget = int(input(\"Find: \"))\nlo, hi = 0, len(nums) - 1\nfound = -1\nwhile lo <= hi:\n    mid = (lo + hi) // 2\n    if nums[mid] == target:\n        found = mid\n        break\n    elif nums[mid] < target:\n        lo = mid + 1\n    else:\n        hi = mid - 1\nprint(\"Index:\", found)\n" },
+    { name: "Recursion (fib)", code: "def fib(n):\n    if n <= 1:\n        return n\n    return fib(n - 1) + fib(n - 2)\n\nfor i in range(8):\n    print(fib(i))\n" },
+    { name: "Try / except", code: "try:\n    n = int(input(\"Number: \"))\n    print(100 / n)\nexcept ValueError:\n    print(\"Not a number\")\nexcept ZeroDivisionError:\n    print(\"Cannot divide by zero\")\nfinally:\n    print(\"Done\")\n" },
     { name: "Grading (match)", code: "score = int(input(\"Score (0-100): \"))\nmatch score // 10:\n    case 10 | 9:\n        grade = \"A\"\n    case 8:\n        grade = \"B\"\n    case 7:\n        grade = \"C\"\n    case _:\n        grade = \"Needs practice\"\nprint(\"Grade:\", grade)\n" }
   ];
   var DEFAULT_CODE = SAMPLES[0].code;
@@ -291,11 +295,43 @@
     });
   }
 
+
+  /* Simplify mode (18 Dec 2026): collapse chains of plain
+     process/io nodes (single in, single out, no label) into one
+     node so big programs stay readable. Trace uses full chart. */
+  function simplifyChart(chart) {
+    var nodes = {}, outE = {}, inE = {};
+    chart.nodes.forEach(function (n) { nodes[n.id] = n; outE[n.id] = []; inE[n.id] = []; });
+    chart.edges.forEach(function (e) { if (outE[e.from]) outE[e.from].push(e); if (inE[e.to]) inE[e.to].push(e); });
+    var plain = function (n) { return n && (n.kind === "process" || n.kind === "io" || n.kind === "output"); };
+    var removed = {}, labelAdd = {};
+    chart.nodes.forEach(function (n) {
+      if (!plain(n) || removed[n.id]) return;
+      var cur = n;
+      while (outE[cur.id].length === 1 && !outE[cur.id][0].label && !outE[cur.id][0].back) {
+        var nxt = nodes[outE[cur.id][0].to];
+        if (!plain(nxt) || inE[nxt.id].length !== 1 || removed[nxt.id]) break;
+        labelAdd[n.id] = (labelAdd[n.id] || n.label) + "\n" + nxt.label;
+        removed[nxt.id] = n.id;
+        cur = nxt;
+      }
+    });
+    if (!Object.keys(removed).length) return chart;
+    var resolve = function (id) { while (removed[id]) id = removed[id]; return id; };
+    return {
+      name: chart.name, stats: chart.stats, recursive: chart.recursive,
+      nodes: chart.nodes.filter(function (n) { return !removed[n.id]; }).map(function (n) {
+        return labelAdd[n.id] ? Object.assign({}, n, { label: labelAdd[n.id] }) : n;
+      }),
+      edges: chart.edges.filter(function (e) { return resolve(e.from) !== resolve(e.to); })
+        .map(function (e) { return Object.assign({}, e, { from: resolve(e.from), to: resolve(e.to) }); })
+    };
+  }
   var renderSeq = 0;
   function renderChart(chart) {
     var seq = ++renderSeq;
     return ensureMermaid().then(function () {
-      var code = chartToMermaid(chart);
+      var code = chartToMermaid(state.simplify ? simplifyChart(chart) : chart);
       var id = "fcSvg" + seq;
       return window.mermaid.render(id, code);
     }).then(function (out) {
@@ -1485,6 +1521,13 @@
       if (!e.target.closest(".fc-samples-wrap")) $("#samplesPop").hidden = true;
     });
     $("#btnClear").addEventListener("click", function () { setCode(""); });
+    var btnS = $("#btnSimplify");
+    if (btnS) btnS.addEventListener("click", function () {
+      state.simplify = !state.simplify;
+      btnS.setAttribute("aria-pressed", state.simplify ? "true" : "false");
+      btnS.classList.toggle("primary", !!state.simplify);
+      if (state.chart) renderChart(state.chart);
+    });
     $("#btnZoomIn").addEventListener("click", function () { zoomBy(1.2); });
     $("#btnZoomOut").addEventListener("click", function () { zoomBy(0.85); });
     $("#btnFit").addEventListener("click", fitView);

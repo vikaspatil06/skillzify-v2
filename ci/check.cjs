@@ -68,6 +68,8 @@ try { require("child_process").execFileSync(process.execPath, ["ci/xss-check.cjs
 catch (e) { fail("xss-check"); }
 try { require("child_process").execFileSync(process.execPath, ["ci/rules-check.cjs"], { stdio: "inherit" }); }
 catch (e) { fail("rules-check"); }
+try { require("child_process").execFileSync("python3", ["ci/flowchart-test.py"], { stdio: "inherit" }); }
+catch (e) { fail("flowchart-test"); }
 
 console.log(failures ? "\nCI CHECKS FAILED: " + failures : "\nCI CHECKS PASSED");
 process.exit(failures ? 1 : 0);

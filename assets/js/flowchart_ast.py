@@ -563,10 +563,10 @@ class ChartBuilder(object):
                           "body — this loop may never end.", h)
 
     def st_AsyncFor(self, st, depth):
-        return self.emit_unsupported(st, "async for")
+        return self.st_For(st, depth)  # same shape; await is in the iter
 
     def st_AsyncWith(self, st, depth):
-        return self.emit_unsupported(st, "async with")
+        return self.st_With(st, depth)
 
     # -- match ---------------------------------------------------------------
     def st_Match(self, st, depth):
