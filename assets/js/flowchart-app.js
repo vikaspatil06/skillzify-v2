@@ -356,6 +356,9 @@
       attachNodeClicks();
       if (state.trace) markTraceFrame();
       fitView();
+      /* chart switches during trace could frame before layout
+         settled, cropping the active node — refit next frame */
+      requestAnimationFrame(function () { if (seq === renderSeq) fitView(); });
       return svg;
     });
   }

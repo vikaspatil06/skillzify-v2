@@ -193,13 +193,13 @@
 .fc-stage svg g.node.fc-trace-current > polygon,
 .fc-stage svg g.node.fc-trace-current > circle,
 .fc-stage svg g.node.fc-trace-current > path {
-  stroke: #ffd23e; stroke-width: 3.5px;
+  stroke: #ffd23e !important; stroke-width: 3.5px !important;
   filter: drop-shadow(0 0 4px rgba(255, 210, 62, .55)); }
 .fc-stage svg g.node.fc-trace-done > rect,
 .fc-stage svg g.node.fc-trace-done > polygon,
 .fc-stage svg g.node.fc-trace-done > circle,
 .fc-stage svg g.node.fc-trace-done > path {
-  stroke: #3ac98f; stroke-width: 2.4px; }
+  stroke: #3ac98f !important; stroke-width: 2.4px !important; }
 .fc-stage svg g.node.fc-trace-dim { opacity: .32; }
 .fc-stage svg path.fc-edge-done { stroke: #3ac98f; stroke-width: 2.8px; }
 .fc-stage svg g.node.fc-flash > rect,
