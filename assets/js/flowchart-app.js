@@ -652,7 +652,13 @@
   }
   function nodeElById(id) {
     if (!state.svgEl) return null;
-    var g = state.svgEl.querySelector("#" + CSS.escape(id));
+    /* Mermaid 10 renders g.node with id "flowchart-<nodeId>-<n>",
+       never the bare node id — the old "#<id>" lookup matched
+       nothing, so trace node marks (and node clicks) silently
+       never applied. Trailing "-" prevents n1 matching n10. */
+    var g = state.svgEl.querySelector(
+      'g.node[id^="flowchart-' + id + '-"]') ||
+      state.svgEl.querySelector("#" + CSS.escape(id));
     return g ? g.closest("g.node") || g : null;
   }
   function flashNode(id) {
