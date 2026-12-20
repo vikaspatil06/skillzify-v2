@@ -94,99 +94,81 @@
       "</div></div></nav>";
     mount.dataset.navBuilt = "1";
 
-    buildCrumbs(mount);
+    buildCascade(mount);
     wireDropdowns(mount);
     wireAiStatus(mount);
     wireAdminLink(mount);
   }
 
 
-  /* ---------------- Breadcrumb expand menu (20 Dec 2026) ----------------
-     Replaces the hamburger at <=1200px: a breadcrumb trail
-     (Home > Section > Page) sits under the bar; tapping any crumb
-     expands a panel with that level's links. Desktop unchanged. */
-  function crumbTrail() {
-    var page = currentPage();
-    var trail = [{ label: "Home", level: "top" }];
-    for (var i = 0; i < NAV.length; i++) {
-      var item = NAV[i];
-      if (item.children) {
-        for (var j = 0; j < item.children.length; j++) {
-          if (isActiveHref(item.children[j].href)) {
-            trail.push({ label: item.label, level: "section", item: item });
-            trail.push({ label: item.children[j].label, level: "page", item: item, current: true });
-            return trail;
-          }
-        }
-      } else if (isActiveHref(item.href) && item.href !== "index.html") {
-        trail.push({ label: item.label, level: "page", item: null, current: true });
-        return trail;
-      }
-    }
-    if (page === "index.html" || page === "") trail[0].current = true;
-    else trail.push({ label: document.title.split("—")[0].trim() || page, level: "page", item: null, current: true });
-    return trail;
-  }
-
-  function crumbPanelLinks(crumb) {
-    if (crumb.level === "top") {
-      return NAV.filter(function (n) { return n.label !== "Home"; }).map(function (n) {
-        if (n.children) return { label: n.label, href: n.children[0].href, icon: "▸" };
-        return { label: n.label, href: n.href, icon: "▸" };
-      });
-    }
-    if (crumb.item && crumb.item.children) {
-      return crumb.item.children.map(function (k) {
-        return { label: k.label, href: k.href, icon: k.icon || "", adminOnly: k.adminOnly };
-      });
-    }
-    return NAV.filter(function (n) { return !n.children && n.label !== "Home"; })
-      .map(function (n) { return { label: n.label, href: n.href, icon: "▸" }; });
-  }
-
-  function buildCrumbs(mount) {
-    var trail = crumbTrail();
-    var bar = document.createElement("div");
-    bar.className = "crumb-bar";
-    bar.setAttribute("aria-label", "Breadcrumb");
-    var html = trail.map(function (c, i) {
-      return (i ? '<span class="crumb-sep" aria-hidden="true">›</span>' : "") +
-        '<button type="button" class="crumb' + (c.current ? " crumb-current" : "") +
-        '" data-crumb="' + i + '" aria-expanded="false" aria-haspopup="true">' +
-        esc(c.label) + ' <span class="caret">▾</span></button>';
-    }).join("");
-    bar.innerHTML = html + '<div class="crumb-panel" hidden></div>';
-    mount.querySelector(".nav").appendChild(bar);
-    var panel = bar.querySelector(".crumb-panel");
-    var openIdx = -1;
+  /* ---------------- Cascade dropdown menu (20 Dec 2026) ----------------
+     Replaces the hamburger at <=1200px: a Menu button opens a
+     two-column cascade — sections on the left, the selected
+     section's pages cascading on the right. Desktop unchanged. */
+  function buildCascade(mount) {
+    var wrap = document.createElement("div");
+    wrap.className = "cascade-wrap";
+    var sections = NAV.filter(function (n) { return n.label !== "Home"; });
+    var left = '<a href="' + esc(pageHref("index.html")) + '"' +
+      (isActiveHref("index.html") ? ' class="active"' : "") + ">🏠 Home</a>" +
+      sections.map(function (n, i) {
+        if (!n.children) return '<a href="' + esc(pageHref(n.href)) + '"' +
+          (isActiveHref(n.href) ? ' class="active"' : "") + ">" + esc(n.label) + "</a>";
+        var parentActive = n.children.some(function (k) { return isActiveHref(k.href); });
+        return '<button type="button" class="cascade-sec' + (parentActive ? " active-parent" : "") +
+          '" data-sec="' + i + '" aria-expanded="false">' + esc(n.label) +
+          ' <span class="cascade-arrow">›</span></button>';
+      }).join("");
+    wrap.innerHTML =
+      '<button type="button" class="cascade-btn" aria-expanded="false" aria-haspopup="true">☰ Menu <span class="caret">▾</span></button>' +
+      '<div class="cascade-panel" hidden><div class="cascade-left">' + left +
+      '</div><div class="cascade-right" hidden></div></div>';
+    mount.querySelector(".nav-actions").appendChild(wrap);
+    var btn = wrap.querySelector(".cascade-btn");
+    var panel = wrap.querySelector(".cascade-panel");
+    var right = wrap.querySelector(".cascade-right");
+    var open = false, openSec = -1;
     function closePanel() {
-      openIdx = -1;
+      open = false; openSec = -1;
       panel.classList.remove("open");
-      bar.querySelectorAll(".crumb").forEach(function (b) { b.setAttribute("aria-expanded", "false"); });
-      setTimeout(function () { if (openIdx < 0) panel.hidden = true; }, 220);
-    }
-    bar.querySelectorAll(".crumb").forEach(function (btn) {
-      btn.addEventListener("click", function (e) {
-        e.stopPropagation();
-        var i = Number(btn.dataset.crumb);
-        if (openIdx === i) { closePanel(); return; }
-        openIdx = i;
-        panel.innerHTML = crumbPanelLinks(trail[i]).map(function (l) {
-          var act = isActiveHref(l.href) ? ' class="active"' : "";
-          var adm = l.adminOnly ? ' data-crumb-admin style="display:none"' : "";
-          return '<a href="' + esc(pageHref(l.href)) + '"' + act + adm + ">" +
-            (l.icon ? '<span class="mi">' + l.icon + "</span>" : "") + esc(l.label) + "</a>";
-        }).join("");
-        panel.hidden = false;
-        requestAnimationFrame(function () { panel.classList.add("open"); });
-        bar.querySelectorAll(".crumb").forEach(function (b) {
-          b.setAttribute("aria-expanded", b === btn ? "true" : "false");
-        });
-        wireAdminLink(mount);
+      btn.setAttribute("aria-expanded", "false");
+      wrap.querySelectorAll(".cascade-sec").forEach(function (b) {
+        b.classList.remove("sel"); b.setAttribute("aria-expanded", "false");
       });
+      setTimeout(function () { if (!open) { panel.hidden = true; right.hidden = true; } }, 200);
+    }
+    btn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (open) { closePanel(); return; }
+      open = true;
+      panel.hidden = false;
+      requestAnimationFrame(function () { panel.classList.add("open"); });
+      btn.setAttribute("aria-expanded", "true");
+    });
+    wrap.querySelectorAll(".cascade-sec").forEach(function (secBtn) {
+      function show() {
+        var i = Number(secBtn.dataset.sec);
+        if (openSec === i) return;
+        openSec = i;
+        wrap.querySelectorAll(".cascade-sec").forEach(function (b) {
+          b.classList.toggle("sel", b === secBtn);
+          b.setAttribute("aria-expanded", b === secBtn ? "true" : "false");
+        });
+        right.innerHTML = sections[i].children.map(function (k) {
+          var act = isActiveHref(k.href) ? ' class="active"' : "";
+          var adm = k.adminOnly ? ' data-crumb-admin style="display:none"' : "";
+          return '<a href="' + esc(pageHref(k.href)) + '"' + act + adm + ">" +
+            (k.icon ? '<span class="mi">' + k.icon + "</span>" : "") + esc(k.label) + "</a>";
+        }).join("");
+        right.hidden = false;
+        requestAnimationFrame(function () { right.classList.add("open"); });
+        wireAdminLink(mount);
+      }
+      secBtn.addEventListener("click", function (e) { e.stopPropagation(); show(); });
+      secBtn.addEventListener("mouseenter", show);
     });
     document.addEventListener("click", function (e) {
-      if (!e.target.closest || !e.target.closest(".crumb-bar")) closePanel();
+      if (!e.target.closest || !e.target.closest(".cascade-wrap")) closePanel();
     });
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape") closePanel();
