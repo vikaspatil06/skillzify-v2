@@ -6,6 +6,8 @@ An advanced, browser-first Python learning platform for students — a modern mu
 
 **Official launch: 1 January 2027.** Production already serves [skillzify.me](https://skillzify.me) (since 30 Nov 2026); new work is verified on the staging service (`skillzify-v2-staging`) first.
 
+**Latest update (20 Dec 2026):** mobile navigation is now a **cascade dropdown menu** (Menu button → sections → pages cascade in as a second column, replacing the hamburger at ≤1200px), and the Flowchart Lab living trace got **smooth transitions** — gold pulsing current node, green completed nodes, dimmed upcoming nodes, and edges that draw themselves in as execution advances.
+
 ## ✨ Features
 
 - **Landing page** (`index.html`) — a full front door in the unified design system: hero with a live code window and an animated stats bar (250 lessons · 150 exercises · 127 reference entries · 15 projects · 6 paths / 370 steps · 32 achievements · 11 levels · 7 sections), the subject strip, placement-test + learning-paths overview, the 7-section journey, a 12-card feature grid, a Learn → Practice → Build → Prove loop, a Code Studio showcase, a Problem of the Day teaser, community + leaderboard cards, the full 11-level XP ladder, an FAQ, and dark/light theme + accent switching
