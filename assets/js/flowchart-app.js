@@ -904,32 +904,59 @@
 
   function markTraceFrame() {
     if (!state.trace || !state.chart) return;
-    clearTraceMarks();
+    /* Diff-based marking (20 Dec 2026): compute the desired state,
+       then touch only elements whose class actually changes — CSS
+       transitions animate those, everything else stays put, so
+       stepping never flickers or restarts animations. */
     var steps = state.trace.steps, upto = state.tracePos;
-    var seen = {}, prevNode = null;
+    var seen = {}, prevNode = null, wantEdges = {};
     for (var i = 0; i <= upto && i < steps.length; i++) {
-      /* only steps belonging to the DISPLAYED chart can mark it;
-         steps in other charts contribute nothing visible (and must
-         never trigger a chart switch from inside this loop) */
       var sch = stepChart(steps[i]);
       if (!sch || sch.name !== state.chart.name) { prevNode = null; continue; }
       var n = stepNode(steps[i]);
       if (!n) continue;
       seen[n.id] = true;
-      if (prevNode && prevNode.id !== n.id) {
-        var p = edgePathEl(prevNode.id, n.id);
-        if (p) p.classList.add("fc-edge-done");
-      }
+      if (prevNode && prevNode.id !== n.id) wantEdges[prevNode.id + ">" + n.id] = [prevNode.id, n.id];
       prevNode = n;
     }
     var cur = stepNode(steps[upto]);
     state.chart.nodes.forEach(function (n) {
       var g = nodeElById(n.id);
       if (!g) return;
-      if (cur && n.id === cur.id) g.classList.add("fc-trace-current");
-      else if (seen[n.id]) g.classList.add("fc-trace-done");
-      else g.classList.add("fc-trace-dim");
+      var want = (cur && n.id === cur.id) ? "fc-trace-current"
+        : seen[n.id] ? "fc-trace-done" : "fc-trace-dim";
+      ["fc-trace-current", "fc-trace-done", "fc-trace-dim"].forEach(function (c) {
+        if (c === want) { if (!g.classList.contains(c)) g.classList.add(c); }
+        else if (g.classList.contains(c)) g.classList.remove(c);
+      });
     });
+    if (state.svgEl) {
+      var have = {};
+      state.svgEl.querySelectorAll("path.fc-edge-done").forEach(function (p) {
+        var k = p.getAttribute("data-fc-edge");
+        if (k && wantEdges[k]) have[k] = p;
+        else { p.classList.remove("fc-edge-done", "fc-edge-new"); p.removeAttribute("data-fc-edge"); p.style.strokeDasharray = ""; p.style.strokeDashoffset = ""; }
+      });
+      Object.keys(wantEdges).forEach(function (k) {
+        if (have[k]) return;
+        var p = edgePathEl(wantEdges[k][0], wantEdges[k][1]);
+        if (!p) return;
+        p.setAttribute("data-fc-edge", k);
+        try {
+          var len = p.getTotalLength();
+          p.style.strokeDasharray = String(len);
+          p.style.strokeDashoffset = String(len);
+          p.classList.add("fc-edge-done");
+          /* next frame: release the offset so CSS transitions draw it */
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () { p.style.strokeDashoffset = "0"; });
+          });
+          setTimeout(function () {
+            p.style.strokeDasharray = ""; p.style.strokeDashoffset = "";
+          }, 450);
+        } catch (e) { p.classList.add("fc-edge-done"); }
+      });
+    }
     renderLoopBadges(steps, upto);
   }
 

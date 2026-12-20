@@ -162,6 +162,33 @@
 .fc-node-click { cursor: pointer; }
 
 /* — living trace states: higher specificity than Mermaid's .node styles — */
+/* smooth trace transitions (20 Dec 2026): state changes ease in;
+   diff-based marking means only changed nodes animate. */
+.fc-stage svg g.node { transition: opacity .3s ease; }
+.fc-stage svg g.node > rect, .fc-stage svg g.node > polygon,
+.fc-stage svg g.node > circle, .fc-stage svg g.node > path {
+  transition: stroke .3s ease, stroke-width .3s ease, filter .3s ease; }
+.fc-stage svg path { transition: stroke .3s ease, stroke-width .3s ease,
+  stroke-dashoffset .38s ease; }
+.fc-stage svg g.node.fc-trace-current > rect,
+.fc-stage svg g.node.fc-trace-current > polygon,
+.fc-stage svg g.node.fc-trace-current > circle,
+.fc-stage svg g.node.fc-trace-current > path {
+  animation: fcTracePulse 1.6s ease-in-out infinite; }
+@keyframes fcTracePulse {
+  0%, 100% { filter: drop-shadow(0 0 3px rgba(255, 210, 62, .45)); }
+  50% { filter: drop-shadow(0 0 9px rgba(255, 210, 62, .85)); } }
+#fcEditorWrap .CodeMirror-linebackground { transition: background .3s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .fc-stage svg g.node, .fc-stage svg g.node > rect,
+  .fc-stage svg g.node > polygon, .fc-stage svg g.node > circle,
+  .fc-stage svg g.node > path, .fc-stage svg path,
+  #fcEditorWrap .CodeMirror-linebackground { transition: none; }
+  .fc-stage svg g.node.fc-trace-current > rect,
+  .fc-stage svg g.node.fc-trace-current > polygon,
+  .fc-stage svg g.node.fc-trace-current > circle,
+  .fc-stage svg g.node.fc-trace-current > path { animation: none; }
+}
 .fc-stage svg g.node.fc-trace-current > rect,
 .fc-stage svg g.node.fc-trace-current > polygon,
 .fc-stage svg g.node.fc-trace-current > circle,
