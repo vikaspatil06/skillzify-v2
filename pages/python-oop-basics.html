@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- Google Analytics 4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-YYR4JD16G8"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-YYR4JD16G8');
+</script>
+  <meta name="description" content="Learn object-oriented programming in Python: classes, objects, __init__, methods, inheritance, and encapsulation with clear examples.">
+  <title>Python OOP Basics: Classes and Objects — Skillzify</title>
+  <link rel="canonical" href="https://skillzify.me/pages/python-oop-basics.html">
+  <meta name="theme-color" content="#070b1a">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../assets/icon-192.png?v=2">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Skillzify">
+  <meta property="og:title" content="Python OOP Basics: Classes and Objects — Skillzify">
+  <meta property="og:description" content="Learn object-oriented programming in Python: classes, objects, __init__, methods, inheritance, and encapsulation with clear examples.">
+  <meta property="og:url" content="https://skillzify.me/pages/python-oop-basics.html">
+  <meta property="og:image" content="https://skillzify.me/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:image:alt" content="Skillzify — Learn Python by doing: 250 interactive lessons, an AI tutor, a live code studio and AI mock interviews.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Python OOP Basics: Classes and Objects — Skillzify">
+  <meta name="twitter:description" content="Learn object-oriented programming in Python: classes, objects, __init__, methods, inheritance, and encapsulation with clear examples.">
+  <meta name="twitter:image" content="https://skillzify.me/assets/og-image.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="../assets/icon-192.png?v=2">
+  <link rel="stylesheet" href="../assets/css/style.css?v=51">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('skillzify_theme')||'dark')}catch(e){document.documentElement.setAttribute('data-theme','dark')}</script>
+  <script src="../assets/js/site-gate.js?v=3"></script>
+  <style>
+    .guide-body { max-width: 760px; }
+    .guide-body h2 { font-size: 1.35rem; margin: 28px 0 8px; }
+    .guide-body p { color: var(--muted); line-height: 1.7; margin: 0 0 12px; }
+    .guide-body pre { background: var(--bg-soft); border: 1px solid var(--card-border);
+      border-radius: 12px; padding: 14px 16px; overflow-x: auto; margin: 0 0 18px; }
+    .guide-body code { font-size: .9rem; }
+    .guide-crumb { color: var(--muted); font-size: .9rem; margin-bottom: 10px; }
+  </style>
+<script src="../assets/js/error-reporter.js?v=1"></script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6717379941977351"
+     crossorigin="anonymous"></script>
+</head>
+<body>
+
+<div id="site-nav"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<main>
+  <section class="page-hero"><div class="container">
+    <p class="guide-crumb"><a href="guides.html">Python Guides</a> › Python OOP Basics: Classes and Objects</p>
+    <h1 class="section-title">Python OOP Basics: Classes and Objects</h1>
+    <p class="section-sub">Learn object-oriented programming in Python: classes, objects, __init__, methods, inheritance, and encapsulation with clear examples.</p>
+  </div></section>
+  <section class="section"><div class="container guide-body">
+    <h2>Classes and objects</h2>
+    <p>Object-oriented programming organises code around objects that bundle data with the behaviour that acts on it. A class is the blueprint; an object is one concrete thing built from that blueprint. A Student class describes what every student has — a name, marks — while each student object holds its own values. This bundling keeps related code together and models real-world things naturally, which is why larger programs, libraries and frameworks are built this way. Even if you write mostly simple scripts, understanding classes is essential because nearly every Python library exposes its features through objects.</p>
+    <pre><code>class Student:
+    pass
+
+asha = Student()
+asha.name = &quot;Asha&quot;
+asha.marks = 88
+print(asha.name, asha.marks)</code></pre>
+    <h2>The __init__ method and attributes</h2>
+    <p>The special __init__ method runs automatically when an object is created, and its job is to set up the object's starting state. Its first parameter, self, refers to the object being created; attributes assigned to self belong to that object alone. Every other method also receives self, giving it access to the object's data. Forgetting self is the most common beginner error in OOP and produces a confusing message about argument counts. Values shared by all objects of a class can live as class attributes, but per-object data belongs in __init__.</p>
+    <pre><code>class Student:
+    def __init__(self, name, marks):
+        self.name = name
+        self.marks = marks
+
+    def grade(self):
+        return &quot;A&quot; if self.marks &gt;= 85 else &quot;B&quot;
+
+asha = Student(&quot;Asha&quot;, 88)
+print(asha.name, asha.grade())</code></pre>
+    <h2>Inheritance: reusing a class</h2>
+    <p>Inheritance lets a new class reuse and extend an existing one. The child class receives the parent's attributes and methods, then adds its own or overrides behaviour it needs to change. A SavingsAccount can inherit from Account, gaining deposit and withdraw while adding interest. The super function calls the parent's version of a method, most often __init__, so setup logic is written once. Inheritance should model a genuine is-a relationship; forcing it where composition — holding another object as an attribute — fits better leads to rigid, confusing designs that resist change.</p>
+    <pre><code>class Account:
+    def __init__(self, owner, balance=0):
+        self.owner = owner
+        self.balance = balance
+    def deposit(self, amount):
+        self.balance += amount
+
+class SavingsAccount(Account):
+    def add_interest(self, rate):
+        self.balance += self.balance * rate
+
+acc = SavingsAccount(&quot;Asha&quot;, 1000)
+acc.deposit(500)
+acc.add_interest(0.05)
+print(acc.owner, acc.balance)</code></pre>
+    <h2>Encapsulation and special methods</h2>
+    <p>Encapsulation means hiding internal details behind a clean interface. By convention, attributes starting with an underscore are internal, and properties let you validate values when they are set — rejecting a negative age, for example — while callers still use simple attribute syntax. Python also lets your classes behave like built-in types through special methods: __str__ controls what print shows, __len__ enables len, and __eq__ defines equality. Implementing a thoughtful __str__ alone makes debugging far easier, because objects describe themselves in logs instead of showing a memory address.</p>
+    <pre><code>class Student:
+    def __init__(self, name, marks):
+        self.name = name
+        self._marks = marks
+    @property
+    def marks(self):
+        return self._marks
+    @marks.setter
+    def marks(self, value):
+        if 0 &lt;= value &lt;= 100:
+            self._marks = value
+    def __str__(self):
+        return f&quot;{self.name}: {self._marks}&quot;
+
+s = Student(&quot;Asha&quot;, 88)
+s.marks = 150      # rejected silently
+print(s)</code></pre>
+    <h2>Keep reading</h2>
+    <ul>
+      <li><a href="python-variables-data-types.html">Python Variables and Data Types</a></li>
+      <li><a href="python-loops.html">Python Loops: for and while</a></li>
+      <li><a href="python-functions.html">Python Functions Explained</a></li>
+    </ul>
+    <div class="cta-banner"><h2>Learn it by doing</h2><p>Work through interactive lessons, exercises and projects — free, in your browser.</p><a href="learn.html" class="btn">Start learning →</a></div>
+  </div></section>
+
+</main>
+
+<div id="site-footer"></div>
+
+<script src="../assets/js/nav.js"></script>
+<script src="../assets/js/footer.js"></script>
+<script src="../assets/js/app.js?v=7"></script>
+<script src="../assets/js/activity.js?v=13"></script>
+<script src="../assets/js/palette.js?v=3"></script>
+<script src="https://www.gstatic.com/firebasejs/11.3.1/firebase-app-compat.js" integrity="sha384-lJ7x1SsW/9OB6AEGsxMIKg1w4tMgWeOF/tsKcbUdrPWyLw0m/WiXWn/VcvvCgmCV" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/11.3.1/firebase-auth-compat.js" integrity="sha384-tDHPDlJ4lFYG38vFG+rvCFNegq18uBfkhyQu5lL79e+msUhLAMYtrK7bES3y4wII" crossorigin="anonymous"></script>
+<script src="../assets/js/auth.js?v=12"></script>
+<script src="../assets/js/sync.js?v=25"></script>
+<script src="../assets/js/lazy.js?v=4"></script>
+</body>
+</html>

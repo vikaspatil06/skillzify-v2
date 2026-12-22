@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- Google Analytics 4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-YYR4JD16G8"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-YYR4JD16G8');
+</script>
+  <meta name="description" content="Learn how Python variables store values, the core data types every beginner must know, type conversion, and naming rules that keep code readable.">
+  <title>Python Variables and Data Types — Skillzify</title>
+  <link rel="canonical" href="https://skillzify.me/pages/python-variables-data-types.html">
+  <meta name="theme-color" content="#070b1a">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../assets/icon-192.png?v=2">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Skillzify">
+  <meta property="og:title" content="Python Variables and Data Types — Skillzify">
+  <meta property="og:description" content="Learn how Python variables store values, the core data types every beginner must know, type conversion, and naming rules that keep code readable.">
+  <meta property="og:url" content="https://skillzify.me/pages/python-variables-data-types.html">
+  <meta property="og:image" content="https://skillzify.me/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:image:alt" content="Skillzify — Learn Python by doing: 250 interactive lessons, an AI tutor, a live code studio and AI mock interviews.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Python Variables and Data Types — Skillzify">
+  <meta name="twitter:description" content="Learn how Python variables store values, the core data types every beginner must know, type conversion, and naming rules that keep code readable.">
+  <meta name="twitter:image" content="https://skillzify.me/assets/og-image.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="../assets/icon-192.png?v=2">
+  <link rel="stylesheet" href="../assets/css/style.css?v=51">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('skillzify_theme')||'dark')}catch(e){document.documentElement.setAttribute('data-theme','dark')}</script>
+  <script src="../assets/js/site-gate.js?v=3"></script>
+  <style>
+    .guide-body { max-width: 760px; }
+    .guide-body h2 { font-size: 1.35rem; margin: 28px 0 8px; }
+    .guide-body p { color: var(--muted); line-height: 1.7; margin: 0 0 12px; }
+    .guide-body pre { background: var(--bg-soft); border: 1px solid var(--card-border);
+      border-radius: 12px; padding: 14px 16px; overflow-x: auto; margin: 0 0 18px; }
+    .guide-body code { font-size: .9rem; }
+    .guide-crumb { color: var(--muted); font-size: .9rem; margin-bottom: 10px; }
+  </style>
+<script src="../assets/js/error-reporter.js?v=1"></script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6717379941977351"
+     crossorigin="anonymous"></script>
+</head>
+<body>
+
+<div id="site-nav"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<main>
+  <section class="page-hero"><div class="container">
+    <p class="guide-crumb"><a href="guides.html">Python Guides</a> › Python Variables and Data Types</p>
+    <h1 class="section-title">Python Variables and Data Types</h1>
+    <p class="section-sub">Learn how Python variables store values, the core data types every beginner must know, type conversion, and naming rules that keep code readable.</p>
+  </div></section>
+  <section class="section"><div class="container guide-body">
+    <h2>What a variable really is</h2>
+    <p>A variable is a name that points to a value stored in memory. In Python you create one simply by assigning a value with the equals sign — there is no separate declaration step and no need to announce a type in advance. The name on the left becomes a label for the object on the right, and you can reassign that label to a completely different value later. This flexibility makes Python quick to write, but it also means you should choose names that describe what the value represents, so future readers understand your intent at a glance.</p>
+    <pre><code>age = 21
+name = &quot;Asha&quot;
+print(name, &quot;is&quot;, age)
+age = 22          # reassignment is fine
+print(age)</code></pre>
+    <h2>The core data types</h2>
+    <p>Python ships with a small set of built-in types that cover most everyday work. Integers hold whole numbers, floats hold decimal values, strings hold text, and booleans hold True or False. Beyond those, lists, tuples, dictionaries and sets group values together. You can always ask Python what type a value has with the built-in type function, which is invaluable while debugging. Knowing the type matters because operations behave differently: adding two numbers sums them, while adding two strings joins them into one longer piece of text.</p>
+    <pre><code>price = 499        # int
+rating = 4.5       # float
+city = &quot;Pune&quot;      # str
+is_student = True  # bool
+print(type(price), type(rating))
+print(type(city), type(is_student))</code></pre>
+    <h2>Converting between types</h2>
+    <p>Values often arrive as the wrong type — most famously, input from the keyboard always arrives as a string, even when the user types digits. Conversion functions such as int, float and str turn one type into another. Converting a float to an integer truncates the decimal part rather than rounding, which surprises many beginners. Conversion can also fail: asking int to parse letters raises a ValueError, so real programs validate or guard user input. Mastering conversion early prevents a whole family of confusing errors in arithmetic and comparisons.</p>
+    <pre><code>raw = input(&quot;Enter your marks: &quot;)  # always a string
+marks = int(raw)                   # now a number
+print(marks + 5)
+print(int(9.9))   # 9, truncated not rounded
+print(str(100) + &quot; points&quot;)</code></pre>
+    <h2>Naming rules and good habits</h2>
+    <p>Variable names may contain letters, digits and underscores, but they cannot start with a digit and cannot be Python keywords such as class or return. The community convention is snake_case: lowercase words joined by underscores, like total_marks or user_name. Constants — values that should not change — are written in UPPER_CASE by agreement, even though Python will not enforce it. Avoid single-letter names outside tiny loops, and never reuse the names of built-in functions like list or print, because shadowing them breaks later code in subtle, hard-to-find ways.</p>
+    <pre><code>total_marks = 450
+MAX_ATTEMPTS = 3
+student_name = &quot;Ravi&quot;
+# list = [1, 2]  # bad: shadows the built-in
+print(student_name, total_marks, MAX_ATTEMPTS)</code></pre>
+    <h2>Keep reading</h2>
+    <ul>
+      <li><a href="python-loops.html">Python Loops: for and while</a></li>
+      <li><a href="python-functions.html">Python Functions Explained</a></li>
+      <li><a href="python-lists-dictionaries.html">Python Lists and Dictionaries</a></li>
+    </ul>
+    <div class="cta-banner"><h2>Learn it by doing</h2><p>Work through interactive lessons, exercises and projects — free, in your browser.</p><a href="learn.html" class="btn">Start learning →</a></div>
+  </div></section>
+
+</main>
+
+<div id="site-footer"></div>
+
+<script src="../assets/js/nav.js"></script>
+<script src="../assets/js/footer.js"></script>
+<script src="../assets/js/app.js?v=7"></script>
+<script src="../assets/js/activity.js?v=13"></script>
+<script src="../assets/js/palette.js?v=3"></script>
+<script src="https://www.gstatic.com/firebasejs/11.3.1/firebase-app-compat.js" integrity="sha384-lJ7x1SsW/9OB6AEGsxMIKg1w4tMgWeOF/tsKcbUdrPWyLw0m/WiXWn/VcvvCgmCV" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/11.3.1/firebase-auth-compat.js" integrity="sha384-tDHPDlJ4lFYG38vFG+rvCFNegq18uBfkhyQu5lL79e+msUhLAMYtrK7bES3y4wII" crossorigin="anonymous"></script>
+<script src="../assets/js/auth.js?v=12"></script>
+<script src="../assets/js/sync.js?v=25"></script>
+<script src="../assets/js/lazy.js?v=4"></script>
+</body>
+</html>

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- Google Analytics 4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-YYR4JD16G8"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-YYR4JD16G8');
+</script>
+  <meta name="description" content="Prepare for Python interviews: core concepts to revise, data-structure thinking, common coding patterns, and how to practise effectively.">
+  <title>Python Interview Preparation Guide — Skillzify</title>
+  <link rel="canonical" href="https://skillzify.me/pages/python-interview-preparation.html">
+  <meta name="theme-color" content="#070b1a">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../assets/icon-192.png?v=2">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Skillzify">
+  <meta property="og:title" content="Python Interview Preparation Guide — Skillzify">
+  <meta property="og:description" content="Prepare for Python interviews: core concepts to revise, data-structure thinking, common coding patterns, and how to practise effectively.">
+  <meta property="og:url" content="https://skillzify.me/pages/python-interview-preparation.html">
+  <meta property="og:image" content="https://skillzify.me/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:image:alt" content="Skillzify — Learn Python by doing: 250 interactive lessons, an AI tutor, a live code studio and AI mock interviews.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Python Interview Preparation Guide — Skillzify">
+  <meta name="twitter:description" content="Prepare for Python interviews: core concepts to revise, data-structure thinking, common coding patterns, and how to practise effectively.">
+  <meta name="twitter:image" content="https://skillzify.me/assets/og-image.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="../assets/icon-192.png?v=2">
+  <link rel="stylesheet" href="../assets/css/style.css?v=51">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('skillzify_theme')||'dark')}catch(e){document.documentElement.setAttribute('data-theme','dark')}</script>
+  <script src="../assets/js/site-gate.js?v=3"></script>
+  <style>
+    .guide-body { max-width: 760px; }
+    .guide-body h2 { font-size: 1.35rem; margin: 28px 0 8px; }
+    .guide-body p { color: var(--muted); line-height: 1.7; margin: 0 0 12px; }
+    .guide-body pre { background: var(--bg-soft); border: 1px solid var(--card-border);
+      border-radius: 12px; padding: 14px 16px; overflow-x: auto; margin: 0 0 18px; }
+    .guide-body code { font-size: .9rem; }
+    .guide-crumb { color: var(--muted); font-size: .9rem; margin-bottom: 10px; }
+  </style>
+<script src="../assets/js/error-reporter.js?v=1"></script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6717379941977351"
+     crossorigin="anonymous"></script>
+</head>
+<body>
+
+<div id="site-nav"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<main>
+  <section class="page-hero"><div class="container">
+    <p class="guide-crumb"><a href="guides.html">Python Guides</a> › Python Interview Preparation Guide</p>
+    <h1 class="section-title">Python Interview Preparation Guide</h1>
+    <p class="section-sub">Prepare for Python interviews: core concepts to revise, data-structure thinking, common coding patterns, and how to practise effectively.</p>
+  </div></section>
+  <section class="section"><div class="container guide-body">
+    <h2>Revise the core language first</h2>
+    <p>Interviewers probe whether your fundamentals are solid before anything fancy. Be able to explain, out loud and with examples, how variables reference objects, the difference between mutable and immutable types, how lists differ from tuples, and when a dictionary beats a list. Know string methods, slicing, comprehensions, functions with default arguments, and basic error handling with try and except. If you can write clean code for these without hesitation and explain why you chose each construct, you already clear the bar that eliminates most candidates in the first fifteen minutes of a Python interview.</p>
+    <pre><code># Mutable vs immutable — a favourite question
+a = [1, 2, 3]
+b = a            # same object
+b.append(4)
+print(a)         # [1, 2, 3, 4]
+
+x = &quot;hello&quot;
+y = x
+y = y + &quot;!&quot;      # new string object
+print(x, y)      # hello hello!</code></pre>
+    <h2>Think in data structures</h2>
+    <p>Most coding questions reduce to choosing the right structure. A dictionary gives instant lookup by key, a set answers membership and uniqueness, a list preserves order, and a stack or queue models processing order. When a problem asks whether something was seen before, reach for a set; when it asks for counts, reach for a dictionary; when it asks for pairs that sum to a target, store complements in a dictionary for a single pass. Recognising these signals usually determines whether your solution is elegant or a tangle of nested loops.</p>
+    <pre><code>def two_sum(nums, target):
+    seen = {}
+    for i, n in enumerate(nums):
+        need = target - n
+        if need in seen:
+            return [seen[need], i]
+        seen[n] = i
+    return []
+
+print(two_sum([2, 7, 11, 15], 9))   # [0, 1]</code></pre>
+    <h2>Patterns that keep coming back</h2>
+    <p>A handful of patterns cover a surprising share of interview questions. Two pointers solve sorted-array and palindrome problems in one pass. A sliding window handles subarray and substring questions. Frequency counting with a dictionary cracks anagram and majority-element problems. Sorting first often unlocks a simpler greedy solution. Recursion with a clear base case handles trees and divide-and-conquer, and dynamic programming is just recursion plus remembering answers. Learn each pattern on two or three problems until the shape feels familiar; in the interview you are recognising a pattern, not inventing mathematics from scratch.</p>
+    <pre><code>def is_palindrome(text):
+    left, right = 0, len(text) - 1
+    while left &lt; right:
+        if text[left] != text[right]:
+            return False
+        left += 1
+        right -= 1
+    return True
+
+print(is_palindrome(&quot;madam&quot;), is_palindrome(&quot;python&quot;))</code></pre>
+    <h2>Practise like it is the real thing</h2>
+    <p>Preparation works when it imitates the interview. Solve problems aloud, narrating your reasoning before you type, because interviewers score communication alongside correctness. Clarify the input, state your approach and its time and space complexity, write the code, then test it on edge cases — empty input, duplicates, negative numbers — before declaring it done. Time your practice sessions, review every mistake in a notebook, and revisit failed problems a week later. Mock interviews under realistic pressure, including explaining your projects and the choices behind them, turn knowledge into performance when it counts.</p>
+    <pre><code>def char_frequency(text):
+    counts = {}
+    for ch in text:
+        counts[ch] = counts.get(ch, 0) + 1
+    return counts
+
+print(char_frequency(&quot;banana&quot;))
+# {&#x27;b&#x27;: 1, &#x27;a&#x27;: 3, &#x27;n&#x27;: 2}</code></pre>
+    <h2>Keep reading</h2>
+    <ul>
+      <li><a href="python-variables-data-types.html">Python Variables and Data Types</a></li>
+      <li><a href="python-loops.html">Python Loops: for and while</a></li>
+      <li><a href="python-functions.html">Python Functions Explained</a></li>
+    </ul>
+    <div class="cta-banner"><h2>Learn it by doing</h2><p>Work through interactive lessons, exercises and projects — free, in your browser.</p><a href="learn.html" class="btn">Start learning →</a></div>
+  </div></section>
+
+</main>
+
+<div id="site-footer"></div>
+
+<script src="../assets/js/nav.js"></script>
+<script src="../assets/js/footer.js"></script>
+<script src="../assets/js/app.js?v=7"></script>
+<script src="../assets/js/activity.js?v=13"></script>
+<script src="../assets/js/palette.js?v=3"></script>
+<script src="https://www.gstatic.com/firebasejs/11.3.1/firebase-app-compat.js" integrity="sha384-lJ7x1SsW/9OB6AEGsxMIKg1w4tMgWeOF/tsKcbUdrPWyLw0m/WiXWn/VcvvCgmCV" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/11.3.1/firebase-auth-compat.js" integrity="sha384-tDHPDlJ4lFYG38vFG+rvCFNegq18uBfkhyQu5lL79e+msUhLAMYtrK7bES3y4wII" crossorigin="anonymous"></script>
+<script src="../assets/js/auth.js?v=12"></script>
+<script src="../assets/js/sync.js?v=25"></script>
+<script src="../assets/js/lazy.js?v=4"></script>
+</body>
+</html>

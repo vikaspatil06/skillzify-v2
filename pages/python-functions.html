@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- Google Analytics 4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-YYR4JD16G8"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-YYR4JD16G8');
+</script>
+  <meta name="description" content="Learn to define Python functions with parameters, return values, default and keyword arguments, scope, and lambda expressions.">
+  <title>Python Functions Explained — Skillzify</title>
+  <link rel="canonical" href="https://skillzify.me/pages/python-functions.html">
+  <meta name="theme-color" content="#070b1a">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../assets/icon-192.png?v=2">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Skillzify">
+  <meta property="og:title" content="Python Functions Explained — Skillzify">
+  <meta property="og:description" content="Learn to define Python functions with parameters, return values, default and keyword arguments, scope, and lambda expressions.">
+  <meta property="og:url" content="https://skillzify.me/pages/python-functions.html">
+  <meta property="og:image" content="https://skillzify.me/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:image:alt" content="Skillzify — Learn Python by doing: 250 interactive lessons, an AI tutor, a live code studio and AI mock interviews.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Python Functions Explained — Skillzify">
+  <meta name="twitter:description" content="Learn to define Python functions with parameters, return values, default and keyword arguments, scope, and lambda expressions.">
+  <meta name="twitter:image" content="https://skillzify.me/assets/og-image.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="../assets/icon-192.png?v=2">
+  <link rel="stylesheet" href="../assets/css/style.css?v=51">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('skillzify_theme')||'dark')}catch(e){document.documentElement.setAttribute('data-theme','dark')}</script>
+  <script src="../assets/js/site-gate.js?v=3"></script>
+  <style>
+    .guide-body { max-width: 760px; }
+    .guide-body h2 { font-size: 1.35rem; margin: 28px 0 8px; }
+    .guide-body p { color: var(--muted); line-height: 1.7; margin: 0 0 12px; }
+    .guide-body pre { background: var(--bg-soft); border: 1px solid var(--card-border);
+      border-radius: 12px; padding: 14px 16px; overflow-x: auto; margin: 0 0 18px; }
+    .guide-body code { font-size: .9rem; }
+    .guide-crumb { color: var(--muted); font-size: .9rem; margin-bottom: 10px; }
+  </style>
+<script src="../assets/js/error-reporter.js?v=1"></script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6717379941977351"
+     crossorigin="anonymous"></script>
+</head>
+<body>
+
+<div id="site-nav"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<main>
+  <section class="page-hero"><div class="container">
+    <p class="guide-crumb"><a href="guides.html">Python Guides</a> › Python Functions Explained</p>
+    <h1 class="section-title">Python Functions Explained</h1>
+    <p class="section-sub">Learn to define Python functions with parameters, return values, default and keyword arguments, scope, and lambda expressions.</p>
+  </div></section>
+  <section class="section"><div class="container guide-body">
+    <h2>Defining and calling functions</h2>
+    <p>A function is a named, reusable block of code that performs one job. You define it with the def keyword, give it a descriptive name, and list its inputs in parentheses. Defining a function does not run it — the body executes only when you call the function by name. Functions exist to remove repetition: when the same logic appears three times, it belongs in one function that can be fixed in one place. Good functions are small, do one thing, and have names that read like verbs, such as calculate_total or send_reminder.</p>
+    <pre><code>def greet(name):
+    print(&quot;Hello,&quot;, name)
+
+greet(&quot;Asha&quot;)
+greet(&quot;Ravi&quot;)</code></pre>
+    <h2>Parameters and return values</h2>
+    <p>Parameters are the inputs a function receives; arguments are the actual values you pass when calling it. A function sends a result back with return, and execution stops at that point. Returning a value is different from printing it: a returned value can be stored, compared or fed into another calculation, while printed text is gone. A function with no return statement returns None. Python functions can return several values at once as a tuple, which callers unpack into separate variables — a tidy pattern for operations that naturally produce paired results.</p>
+    <pre><code>def area_and_perimeter(length, width):
+    return length * width, 2 * (length + width)
+
+area, perimeter = area_and_perimeter(5, 3)
+print(area, perimeter)   # 15 16</code></pre>
+    <h2>Default and keyword arguments</h2>
+    <p>Parameters can carry default values, making them optional for callers. Defaults must come after required parameters, and one famous trap awaits: never use a mutable default such as an empty list, because it is created once and shared between calls, silently accumulating data. Use None as the default and create the list inside instead. Callers may also pass arguments by keyword, naming each parameter explicitly; this makes calls self-documenting when a function takes several options, and lets you supply only the options you care about while the rest keep their defaults.</p>
+    <pre><code>def book_ticket(name, seats=1, meal=&quot;veg&quot;):
+    print(name, seats, meal)
+
+book_ticket(&quot;Asha&quot;)
+book_ticket(&quot;Ravi&quot;, seats=2)
+book_ticket(&quot;Meera&quot;, meal=&quot;non-veg&quot;, seats=3)</code></pre>
+    <h2>Scope and lambda functions</h2>
+    <p>Variables created inside a function are local: they exist only during that call and cannot be seen outside. Variables defined at the top level are global and can be read inside functions, but reassigning them requires the global keyword — a practice best avoided by passing values in and returning results out. For tiny one-expression jobs, a lambda creates a small anonymous function inline, most often as a sorting key. If a lambda grows complicated, promote it to a named function; readability always wins over cleverness in code other people must maintain.</p>
+    <pre><code>students = [(&quot;Asha&quot;, 88), (&quot;Ravi&quot;, 76), (&quot;Meera&quot;, 92)]
+by_marks = sorted(students, key=lambda s: s[1], reverse=True)
+print(by_marks)
+
+def counter():
+    count = 0        # local variable
+    count += 1
+    return count
+print(counter(), counter())   # 1 1</code></pre>
+    <h2>Keep reading</h2>
+    <ul>
+      <li><a href="python-variables-data-types.html">Python Variables and Data Types</a></li>
+      <li><a href="python-loops.html">Python Loops: for and while</a></li>
+      <li><a href="python-lists-dictionaries.html">Python Lists and Dictionaries</a></li>
+    </ul>
+    <div class="cta-banner"><h2>Learn it by doing</h2><p>Work through interactive lessons, exercises and projects — free, in your browser.</p><a href="learn.html" class="btn">Start learning →</a></div>
+  </div></section>
+
+</main>
+
+<div id="site-footer"></div>
+
+<script src="../assets/js/nav.js"></script>
+<script src="../assets/js/footer.js"></script>
+<script src="../assets/js/app.js?v=7"></script>
+<script src="../assets/js/activity.js?v=13"></script>
+<script src="../assets/js/palette.js?v=3"></script>
+<script src="https://www.gstatic.com/firebasejs/11.3.1/firebase-app-compat.js" integrity="sha384-lJ7x1SsW/9OB6AEGsxMIKg1w4tMgWeOF/tsKcbUdrPWyLw0m/WiXWn/VcvvCgmCV" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/11.3.1/firebase-auth-compat.js" integrity="sha384-tDHPDlJ4lFYG38vFG+rvCFNegq18uBfkhyQu5lL79e+msUhLAMYtrK7bES3y4wII" crossorigin="anonymous"></script>
+<script src="../assets/js/auth.js?v=12"></script>
+<script src="../assets/js/sync.js?v=25"></script>
+<script src="../assets/js/lazy.js?v=4"></script>
+</body>
+</html>

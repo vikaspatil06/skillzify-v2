@@ -48,6 +48,7 @@
     "      <div>\n" +
     "        <h4>Company</h4>\n" +
     '        <a href="' + pgHref('about.html') + '\">About us</a>\n' +
+    '        <a href="' + pgHref('guides.html') + '\">Python Guides</a>\n' +
     '        <a href="' + pgHref('contact.html') + '\">Contact</a>\n' +
     '        <a href="' + pgHref('privacy.html') + '\">Privacy Policy</a>\n' +
     '        <a href="' + pgHref('terms.html') + '\">Terms of Use</a>\n' +
